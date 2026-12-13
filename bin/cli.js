@@ -102,6 +102,9 @@ interface SyncJob {
   created_count: number;
   updated_count: number;
   error_count: number;
+  error_message?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
   created_at: string;
 }
 
@@ -239,6 +242,18 @@ export default function App() {
       loadAll().catch((e) => setBanner({ tone: 'critical', text: e.message }));
     }
   }, [isEmbedded, loadAll]);
+
+  const hasActiveSyncJob = Boolean(
+    statusData?.syncJobs?.some((j) => j.status === 'queued' || j.status === 'running'),
+  );
+
+  useEffect(() => {
+    if (!isEmbedded || !hasActiveSyncJob) return;
+    const timer = window.setInterval(() => {
+      loadAll().catch(() => {});
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [isEmbedded, hasActiveSyncJob, loadAll]);
 
   async function updateOnboarding(payload: {
     currentStep?: number;
@@ -477,36 +492,121 @@ export default function App() {
   }
 
   function renderSyncSection() {
+    const jobs = statusData?.syncJobs || [];
+    const latestFailed = jobs[0]?.status === 'failed' ? jobs[0] : null;
     return (
-      <s-section heading="First-Time & Historical Sync">
-        <s-stack direction="block" gap="base">
-          <s-grid gridTemplateColumns="1fr 1fr auto" gap="base" alignItems="end">
-            <s-select label="Resource" name="syncResource" value={syncResource} onChange={(e: Event) => setSyncResource((e.target as HTMLSelectElement).value as typeof syncResource)}>
-              <s-option value="all">All (Products, Customers, Orders)</s-option>
-              <s-option value="orders">Orders</s-option>
-              <s-option value="products">Products</s-option>
-              <s-option value="customers">Customers</s-option>
-            </s-select>
-            <s-select label="Sync Range" name="syncPreset" value={syncPreset} onChange={(e: Event) => setSyncPreset((e.target as HTMLSelectElement).value as typeof syncPreset)}>
-              <s-option value="full">Full Sync (All History)</s-option>
-              <s-option value="today">Today</s-option>
-              <s-option value="last_7_days">Last 7 Days</s-option>
-              <s-option value="last_30_days">Last 30 Days</s-option>
-              <s-option value="last_60_days">Last 60 Days</s-option>
-              <s-option value="last_90_days">Last 90 Days</s-option>
-              <s-option value="date_range">Custom Date Range</s-option>
-            </s-select>
-            <s-button variant="primary" disabled={busy} onClick={triggerSync}>Start Sync</s-button>
-          </s-grid>
-
-          {syncPreset === 'date_range' && (
-            <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-              <s-date-field label="Start Date" name="startDate" value={startDate} onChange={(e: Event) => setStartDate((e.target as HTMLInputElement).value)} />
-              <s-date-field label="End Date" name="endDate" value={endDate} onChange={(e: Event) => setEndDate((e.target as HTMLInputElement).value)} />
+      <>
+        <s-section heading="First-Time & Historical Sync">
+          <s-stack direction="block" gap="base">
+            <s-grid gridTemplateColumns="1fr 1fr 1fr" gap="base">
+              <s-box padding="base" background="subdued" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Orders</s-text>
+                  <s-heading>{String(statusData?.counts.orders ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+              <s-box padding="base" background="subdued" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Products</s-text>
+                  <s-heading>{String(statusData?.counts.products ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+              <s-box padding="base" background="subdued" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Customers</s-text>
+                  <s-heading>{String(statusData?.counts.customers ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
             </s-grid>
-          )}
-        </s-stack>
-      </s-section>
+
+            <s-grid gridTemplateColumns="1fr 1fr auto auto" gap="base" alignItems="end">
+              <s-select label="Resource" name="syncResource" value={syncResource} onChange={(e: Event) => setSyncResource((e.target as HTMLSelectElement).value as typeof syncResource)}>
+                <s-option value="all">All (Products, Customers, Orders)</s-option>
+                <s-option value="orders">Orders</s-option>
+                <s-option value="products">Products</s-option>
+                <s-option value="customers">Customers</s-option>
+              </s-select>
+              <s-select label="Sync Range" name="syncPreset" value={syncPreset} onChange={(e: Event) => setSyncPreset((e.target as HTMLSelectElement).value as typeof syncPreset)}>
+                <s-option value="full">Full Sync (All History)</s-option>
+                <s-option value="today">Today</s-option>
+                <s-option value="last_7_days">Last 7 Days</s-option>
+                <s-option value="last_30_days">Last 30 Days</s-option>
+                <s-option value="last_60_days">Last 60 Days</s-option>
+                <s-option value="last_90_days">Last 90 Days</s-option>
+                <s-option value="date_range">Custom Date Range</s-option>
+              </s-select>
+              <s-button variant="primary" disabled={busy} onClick={triggerSync}>Start Sync</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => loadAll()}>Refresh Status</s-button>
+            </s-grid>
+
+            {syncPreset === 'date_range' && (
+              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+                <s-date-field label="Start Date" name="startDate" value={startDate} onChange={(e: Event) => setStartDate((e.target as HTMLInputElement).value)} />
+                <s-date-field label="End Date" name="endDate" value={endDate} onChange={(e: Event) => setEndDate((e.target as HTMLInputElement).value)} />
+              </s-grid>
+            )}
+          </s-stack>
+        </s-section>
+
+        <s-section heading="Sync Status & Recent Jobs">
+          <s-stack direction="block" gap="base">
+            {latestFailed?.error_message && (
+              <s-banner heading={\`Latest Sync Job #\${latestFailed.id} Failed\`} tone="critical">
+                {latestFailed.error_message}
+              </s-banner>
+            )}
+
+            {jobs.length === 0 ? (
+              <s-text color="subdued">No sync jobs started yet. Click Start Sync above to pull existing data from Shopify.</s-text>
+            ) : (
+              <s-table variant="auto">
+                <s-table-header-row>
+                  <s-table-header listSlot="primary">Job</s-table-header>
+                  <s-table-header>Resource</s-table-header>
+                  <s-table-header>Range</s-table-header>
+                  <s-table-header>Status</s-table-header>
+                  <s-table-header>Processed</s-table-header>
+                  <s-table-header>Created / Updated</s-table-header>
+                  <s-table-header>Details</s-table-header>
+                </s-table-header-row>
+                <s-table-body>
+                  {jobs.map((j) => {
+                    const tone =
+                      j.status === 'completed'
+                        ? 'success'
+                        : j.status === 'failed'
+                          ? 'critical'
+                          : j.status === 'running'
+                            ? 'info'
+                            : 'neutral';
+                    return (
+                      <s-table-row key={j.id}>
+                        <s-table-cell>#{j.id}</s-table-cell>
+                        <s-table-cell>{j.resource_type}</s-table-cell>
+                        <s-table-cell>{j.preset || 'full'}</s-table-cell>
+                        <s-table-cell>
+                          <s-badge tone={tone}>{j.status}</s-badge>
+                        </s-table-cell>
+                        <s-table-cell>{String(j.processed_count)}</s-table-cell>
+                        <s-table-cell>{String(j.created_count)} / {String(j.updated_count)}</s-table-cell>
+                        <s-table-cell>
+                          {j.error_message
+                            ? j.error_message.slice(0, 120)
+                            : j.finished_at
+                              ? \`Finished \${new Date(j.finished_at).toLocaleString()}\`
+                              : j.started_at
+                                ? 'Running...'
+                                : 'Queued'}
+                        </s-table-cell>
+                      </s-table-row>
+                    );
+                  })}
+                </s-table-body>
+              </s-table>
+            )}
+          </s-stack>
+        </s-section>
+      </>
     );
   }
 
