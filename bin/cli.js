@@ -756,7 +756,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         }
         if (hasShopifyCli) {
             console.log('\nLinking with Shopify CLI (shopify app config link)...');
-            const linkRes = spawnSync('shopify', ['app', 'config', 'link'], {
+            const linkRes = spawnSync('shopify', ['app', 'config', 'link', '--path', targetDir], {
                 cwd: targetDir,
                 stdio: 'inherit',
                 shell: process.platform === 'win32',
