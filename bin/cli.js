@@ -779,13 +779,13 @@ export default function App() {
 
   return (
     <s-page heading="${appTitle}">
-      <s-app-nav>
-        <s-link href="/" rel="home" onClick={(e: Event) => { e.preventDefault(); navigateTo('setup'); }}>Setup Guide</s-link>
-        <s-link href="/connectors" onClick={(e: Event) => { e.preventDefault(); navigateTo('connectors'); }}>Connections</s-link>
-        <s-link href="/webhooks" onClick={(e: Event) => { e.preventDefault(); navigateTo('webhooks'); }}>Webhooks</s-link>
-        <s-link href="/sync" onClick={(e: Event) => { e.preventDefault(); navigateTo('sync'); }}>Data Sync</s-link>
-        <s-link href="/staff" onClick={(e: Event) => { e.preventDefault(); navigateTo('staff'); }}>Staff Users</s-link>
-      </s-app-nav>
+      <ui-nav-menu>
+        <a href="/" rel="home" onClick={(e) => { e.preventDefault(); navigateTo('setup'); }}>Setup Guide</a>
+        <a href="/connectors" onClick={(e) => { e.preventDefault(); navigateTo('connectors'); }}>Connections</a>
+        <a href="/webhooks" onClick={(e) => { e.preventDefault(); navigateTo('webhooks'); }}>Webhooks</a>
+        <a href="/sync" onClick={(e) => { e.preventDefault(); navigateTo('sync'); }}>Data Sync</a>
+        <a href="/staff" onClick={(e) => { e.preventDefault(); navigateTo('staff'); }}>Staff Users</a>
+      </ui-nav-menu>
 
       {banner && (
         <s-banner heading={banner.tone === 'critical' ? 'Error' : 'Notice'} tone={banner.tone} dismissible>
