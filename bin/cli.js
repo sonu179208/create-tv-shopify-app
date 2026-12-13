@@ -610,12 +610,13 @@ api_version = "2026-10"
 APP_URL="${cleanDomain}"
 PORTAL_URL="${opts.portalUrl}"
 PORT=${opts.port}
-HOST=127.0.0.1
+# HOST=127.0.0.1
 BIND_HOST=127.0.0.1
 DATABASE_URL="postgres://postgres:postgres@127.0.0.1:5432/${opts.appName.replace(/[^a-zA-Z0-9_]/g, '_')}"
 REDIS_URL="redis://127.0.0.1:6379"
-SHOPIFY_API_KEY="REPLACE_WITH_SHOPIFY_API_KEY"
-SHOPIFY_API_SECRET="REPLACE_WITH_SHOPIFY_API_SECRET"
+# Set SHOPIFY_API_KEY and SHOPIFY_API_SECRET only when NOT using "shopify app dev" (CLI injects them automatically)
+# SHOPIFY_API_KEY="REPLACE_WITH_SHOPIFY_API_KEY"
+# SHOPIFY_API_SECRET="REPLACE_WITH_SHOPIFY_API_SECRET"
 SHOPIFY_SCOPES="read_orders,read_products,read_customers,read_inventory"
 SHOPIFY_API_VERSION="2026-10"
 ENCRYPTION_KEY="${encKey}"
@@ -641,8 +642,7 @@ export const customHooks: ShopifyBaseHooks = {
   },
 };
 `);
-    await fs.writeFile(path.join(targetDir, 'src', 'server.ts'), `import dotenv from 'dotenv';
-dotenv.config({ override: !process.env.SHOPIFY_APP_URL });
+    await fs.writeFile(path.join(targetDir, 'src', 'server.ts'), `import 'dotenv/config';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -672,7 +672,8 @@ async function resolveWebDistDir(): Promise<string> {
 async function main() {
   const webDistDir = await resolveWebDistDir();
   const shopifyApiKey = process.env.SHOPIFY_API_KEY || 'REPLACE_WITH_SHOPIFY_API_KEY';
-  const appUrl = (process.env.SHOPIFY_APP_URL || process.env.APP_URL || '${cleanDomain}').replace(/\\/+$/, '');
+  const cliHostUrl = process.env.HOST && process.env.HOST.startsWith('http') ? process.env.HOST : '';
+  const appUrl = (process.env.SHOPIFY_APP_URL || process.env.APP_URL || cliHostUrl || '${cleanDomain}').replace(/\\/+$/, '');
   const instance = await createShopifyBaseApp({
     appName: process.env.APP_NAME || '${opts.appName}',
     appUrl,
