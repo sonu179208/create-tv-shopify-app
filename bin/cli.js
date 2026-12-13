@@ -328,6 +328,20 @@ export default function App() {
         </s-banner>
       )}
 
+      {statusData && !statusData.shop && shopParam && (
+        <s-banner heading="Store Authorization Required" tone="warning">
+          <s-stack direction="inline" gap="base" alignItems="center">
+            <s-text>Complete OAuth once to store offline access token and register webhooks for {shopParam}.</s-text>
+            <s-button
+              variant="primary"
+              onClick={() => window.open(\`/auth/install?shop=\${encodeURIComponent(shopParam)}\`, '_top')}
+            >
+              Authorize Store
+            </s-button>
+          </s-stack>
+        </s-banner>
+      )}
+
       <s-section>
         <s-stack direction="inline" gap="base">
           <s-button variant={tab === 'connectors' ? 'primary' : 'secondary'} onClick={() => setTab('connectors')}>Connections</s-button>
@@ -637,9 +651,26 @@ import { createShopifyBaseApp } from '@sonu179208/shopify-base';
 import { customHooks } from './custom/hooks.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const webDistDir = path.resolve(__dirname, '../web');
+
+async function resolveWebDistDir(): Promise<string> {
+  const candidates = [
+    path.resolve(__dirname, '../web'),
+    path.resolve(__dirname, '../dist/web'),
+    path.resolve(process.cwd(), 'dist/web'),
+  ];
+  for (const dir of candidates) {
+    try {
+      await fs.access(path.join(dir, 'assets'));
+      return dir;
+    } catch {
+      // try next candidate
+    }
+  }
+  return path.resolve(process.cwd(), 'dist/web');
+}
 
 async function main() {
+  const webDistDir = await resolveWebDistDir();
   const shopifyApiKey = process.env.SHOPIFY_API_KEY || 'REPLACE_WITH_SHOPIFY_API_KEY';
   const appUrl = (process.env.SHOPIFY_APP_URL || process.env.APP_URL || '${cleanDomain}').replace(/\\/+$/, '');
   const instance = await createShopifyBaseApp({
@@ -665,7 +696,7 @@ async function main() {
       registerRoutes: async (app, deps) => {
         if (customHooks.registerRoutes) await customHooks.registerRoutes(app, deps);
         try {
-          await fs.access(webDistDir);
+          await fs.access(path.join(webDistDir, 'index.html'));
           await app.register(fastifyStatic, { root: path.join(webDistDir, 'assets'), prefix: '/assets/', decorateReply: false });
           const html = (await fs.readFile(path.join(webDistDir, 'index.html'), 'utf8')).replaceAll('__SHOPIFY_API_KEY__', shopifyApiKey);
           const portalHtml = await fs.readFile(path.join(webDistDir, 'portal.html'), 'utf8');
@@ -675,6 +706,16 @@ async function main() {
           });
           app.get('/portal', async (_req, reply) => reply.type('text/html; charset=utf-8').send(portalHtml));
           app.get('/portal/*', async (_req, reply) => reply.type('text/html; charset=utf-8').send(portalHtml));
+          app.setNotFoundHandler(async (req, reply) => {
+            if (req.url.startsWith('/api/') || req.url.startsWith('/webhooks/') || req.url.startsWith('/auth/')) {
+              return reply.status(404).send({ error: 'Not found' });
+            }
+            if (req.url.startsWith('/portal')) {
+              return reply.type('text/html; charset=utf-8').send(portalHtml);
+            }
+            reply.header('Content-Security-Policy', "frame-ancestors https://*.myshopify.com https://admin.shopify.com 'self';");
+            return reply.type('text/html; charset=utf-8').send(html);
+          });
         } catch {
           // web build not generated yet
         }
