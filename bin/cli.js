@@ -152,7 +152,6 @@ export default function App() {
   const [wsUrl, setWsUrl] = useState('');
   const [wsUser, setWsUser] = useState('');
   const [wsPass, setWsPass] = useState('');
-  const [wsStore, setWsStore] = useState('');
   const [wsEnabled, setWsEnabled] = useState(true);
 
   // Shiprocket form
@@ -224,7 +223,6 @@ export default function App() {
     if (ws) {
       setWsUrl((v) => v || ws.fields.apiUrl || '');
       setWsUser((v) => v || ws.fields.username || '');
-      setWsStore((v) => v || ws.fields.storeCode || '');
       setWsEnabled(ws.enabled);
     }
     const sr = status.connectors.find((c) => c.connectorType === 'shiprocket');
@@ -271,7 +269,7 @@ export default function App() {
     try {
       const payload =
         type === 'wondersoft'
-          ? { apiUrl: wsUrl, username: wsUser, password: wsPass, storeCode: wsStore, enabled: wsEnabled }
+          ? { apiUrl: wsUrl, username: wsUser, password: wsPass, enabled: wsEnabled }
           : { apiUrl: srUrl, email: srEmail, password: srPass, apiKey: srKey, pickupLocation: srPickup, enabled: srEnabled };
       await fetchEmbedded(\`/api/shopify/connectors/\${type}\`, { method: 'PUT', body: JSON.stringify(payload) });
       setBanner({ tone: 'success', text: \`\${type} credentials saved.\` });
@@ -432,9 +430,8 @@ export default function App() {
         ? `<s-section heading="Wondersoft ERP Connector">
           <s-stack direction="block" gap="base">
             <s-switch label="Enable Wondersoft" name="wsEnabled" checked={wsEnabled} onChange={(e: Event) => setWsEnabled((e.target as HTMLInputElement).checked)} />
+            <s-text-field label="API URL" name="wsUrl" value={wsUrl} placeholder="https://store.eshopaid.com/RestserviceAPI/eshopaidservice.svc" onInput={(e: Event) => setWsUrl((e.target as HTMLInputElement).value)} />
             <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-              <s-text-field label="API URL" name="wsUrl" value={wsUrl} placeholder="https://.../eShopaidService.svc" onInput={(e: Event) => setWsUrl((e.target as HTMLInputElement).value)} />
-              <s-text-field label="Store Code (Optional)" name="wsStore" value={wsStore} onInput={(e: Event) => setWsStore((e.target as HTMLInputElement).value)} />
               <s-text-field label="Username" name="wsUser" value={wsUser} onInput={(e: Event) => setWsUser((e.target as HTMLInputElement).value)} />
               <s-password-field label="Password" name="wsPass" value={wsPass} placeholder="Enter password to update" onInput={(e: Event) => setWsPass((e.target as HTMLInputElement).value)} />
             </s-grid>
