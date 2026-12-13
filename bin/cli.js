@@ -57,7 +57,20 @@ Options:
 function buildEmbeddedAppTsx(appTitle, hasWondersoft, hasShiprocket) {
     return `import React, { useCallback, useEffect, useState } from 'react';
 
-type Tab = 'connectors' | 'sync' | 'webhooks' | 'staff';
+type AppPage = 'setup' | 'connectors' | 'webhooks' | 'sync' | 'staff';
+type StaffRole = 'super_admin' | 'ops_manager' | 'store_staff';
+
+function pageFromPath(pathname: string): AppPage {
+  if (pathname.startsWith('/staff')) return 'staff';
+  if (pathname.startsWith('/connectors')) return 'connectors';
+  if (pathname.startsWith('/webhooks')) return 'webhooks';
+  if (pathname.startsWith('/sync')) return 'sync';
+  return 'setup';
+}
+
+function pathForPage(page: AppPage): string {
+  return page === 'setup' ? '/' : \`/\${page}\`;
+}
 
 interface ConnectorView {
   connectorType: 'wondersoft' | 'shiprocket';
@@ -75,7 +88,7 @@ interface StaffUser {
   id: number;
   name: string;
   email: string;
-  role: string;
+  role: StaffRole;
   is_active: boolean;
   created_at: string;
 }
@@ -100,7 +113,14 @@ interface WebhookEvent {
 }
 
 interface StatusPayload {
-  shop: { shop_domain: string; scopes: string; is_active: boolean } | null;
+  shop: {
+    shop_domain: string;
+    scopes: string;
+    is_active: boolean;
+    onboarding_step?: number;
+    onboarding_completed?: boolean;
+    onboarding_steps?: Record<string, boolean>;
+  } | null;
   counts: { orders: number; products: number; customers: number; staff: number };
   connectors: ConnectorView[];
   webhookSettings: { orders: boolean; products: boolean; customers: boolean };
@@ -114,7 +134,8 @@ export default function App() {
   const shopParam = params.get('shop') || '';
   const isEmbedded = Boolean(host && window.shopify);
 
-  const [tab, setTab] = useState<Tab>('connectors');
+  const [page, setPage] = useState<AppPage>(() => pageFromPath(window.location.pathname));
+  const [setupStep, setSetupStep] = useState<number>(1);
   const [installShop, setInstallShop] = useState(shopParam);
   const [statusData, setStatusData] = useState<StatusPayload | null>(null);
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
@@ -142,11 +163,35 @@ export default function App() {
   const [srPickup, setSrPickup] = useState('');
   const [srEnabled, setSrEnabled] = useState(true);
 
-  // Staff create form
+  // Staff Create form
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
-  const [staffRole, setStaffRole] = useState<'ops_manager' | 'store_staff' | 'super_admin'>('ops_manager');
+  const [staffRole, setStaffRole] = useState<StaffRole>('ops_manager');
+
+  // Staff Edit / Delete states
+  const [editingStaffId, setEditingStaffId] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState<StaffRole>('ops_manager');
+  const [editActive, setEditActive] = useState(true);
+  const [editPassword, setEditPassword] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  const navigateTo = useCallback((nextPage: AppPage) => {
+    setPage(nextPage);
+    const nextPath = pathForPage(nextPage);
+    if (window.location.pathname !== nextPath) {
+      const nextUrl = \`\${nextPath}\${window.location.search}\`;
+      window.history.pushState({}, '', nextUrl);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setPage(pageFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const fetchEmbedded = useCallback(async (url: string, init?: RequestInit) => {
     const token = await window.shopify?.idToken();
@@ -171,6 +216,9 @@ export default function App() {
     ]);
     setStatusData(status);
     setStaffList(staffRes.staff || []);
+    if (status.shop?.onboarding_step) {
+      setSetupStep(status.shop.onboarding_step);
+    }
 
     const ws = status.connectors.find((c) => c.connectorType === 'wondersoft');
     if (ws) {
@@ -193,6 +241,29 @@ export default function App() {
       loadAll().catch((e) => setBanner({ tone: 'critical', text: e.message }));
     }
   }, [isEmbedded, loadAll]);
+
+  async function updateOnboarding(payload: {
+    currentStep?: number;
+    completedStep?: 'connectors' | 'webhooks' | 'sync' | 'staff';
+    completed?: boolean;
+    reset?: boolean;
+  }) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      await fetchEmbedded('/api/shopify/onboarding', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (payload.currentStep) setSetupStep(payload.currentStep);
+      if (payload.reset) setSetupStep(1);
+      await loadAll();
+    } catch (e) {
+      setBanner({ tone: 'critical', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function saveConnector(type: 'wondersoft' | 'shiprocket') {
     setBusy(true);
@@ -276,7 +347,44 @@ export default function App() {
       setStaffName('');
       setStaffEmail('');
       setStaffPassword('');
-      setBanner({ tone: 'success', text: 'Staff user created in database. They can now log in at the Staff Web App.' });
+      setBanner({ tone: 'success', text: 'Staff user created in database. They can now log in at the Staff Portal.' });
+      await loadAll();
+    } catch (e) {
+      setBanner({ tone: 'critical', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function startEditStaff(user: StaffUser) {
+    setEditingStaffId(user.id);
+    setEditName(user.name);
+    setEditEmail(user.email);
+    setEditRole(user.role);
+    setEditActive(user.is_active);
+    setEditPassword('');
+    setConfirmDeleteId(null);
+  }
+
+  async function saveEditStaff() {
+    if (!editingStaffId) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      const payload: Record<string, unknown> = {
+        name: editName,
+        email: editEmail,
+        role: editRole,
+        is_active: editActive,
+      };
+      if (editPassword.trim()) payload.password = editPassword.trim();
+      await fetchEmbedded(\`/api/shopify/staff/\${editingStaffId}\`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setEditingStaffId(null);
+      setEditPassword('');
+      setBanner({ tone: 'success', text: 'Staff user updated successfully.' });
       await loadAll();
     } catch (e) {
       setBanner({ tone: 'critical', text: e instanceof Error ? e.message : String(e) });
@@ -286,11 +394,360 @@ export default function App() {
   }
 
   async function toggleStaffActive(user: StaffUser) {
-    await fetchEmbedded(\`/api/shopify/staff/\${user.id}\`, {
-      method: 'PATCH',
-      body: JSON.stringify({ is_active: !user.is_active }),
-    });
-    await loadAll();
+    setBusy(true);
+    setBanner(null);
+    try {
+      await fetchEmbedded(\`/api/shopify/staff/\${user.id}\`, {
+        method: 'PATCH',
+        body: JSON.stringify({ is_active: !user.is_active }),
+      });
+      await loadAll();
+    } catch (e) {
+      setBanner({ tone: 'critical', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteStaffUser(id: number) {
+    setBusy(true);
+    setBanner(null);
+    try {
+      await fetchEmbedded(\`/api/shopify/staff/\${id}\`, { method: 'DELETE' });
+      setConfirmDeleteId(null);
+      if (editingStaffId === id) setEditingStaffId(null);
+      setBanner({ tone: 'success', text: 'Staff user deleted.' });
+      await loadAll();
+    } catch (e) {
+      setBanner({ tone: 'critical', text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function renderConnectorSections() {
+    return (
+      <>
+        ${hasWondersoft
+        ? `<s-section heading="Wondersoft ERP Connector">
+          <s-stack direction="block" gap="base">
+            <s-switch label="Enable Wondersoft" name="wsEnabled" checked={wsEnabled} onChange={(e: Event) => setWsEnabled((e.target as HTMLInputElement).checked)} />
+            <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+              <s-text-field label="API URL" name="wsUrl" value={wsUrl} placeholder="https://.../eShopaidService.svc" onInput={(e: Event) => setWsUrl((e.target as HTMLInputElement).value)} />
+              <s-text-field label="Store Code (Optional)" name="wsStore" value={wsStore} onInput={(e: Event) => setWsStore((e.target as HTMLInputElement).value)} />
+              <s-text-field label="Username" name="wsUser" value={wsUser} onInput={(e: Event) => setWsUser((e.target as HTMLInputElement).value)} />
+              <s-password-field label="Password" name="wsPass" value={wsPass} placeholder="Enter password to update" onInput={(e: Event) => setWsPass((e.target as HTMLInputElement).value)} />
+            </s-grid>
+            <s-stack direction="inline" gap="base">
+              <s-button variant="primary" disabled={busy} onClick={() => saveConnector('wondersoft')}>Save Wondersoft</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => testConnector('wondersoft')}>Test Connection</s-button>
+            </s-stack>
+          </s-stack>
+        </s-section>`
+        : ''}
+        ${hasShiprocket
+        ? `<s-section heading="Shiprocket Connector">
+          <s-stack direction="block" gap="base">
+            <s-switch label="Enable Shiprocket" name="srEnabled" checked={srEnabled} onChange={(e: Event) => setSrEnabled((e.target as HTMLInputElement).checked)} />
+            <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+              <s-text-field label="API URL" name="srUrl" value={srUrl} onInput={(e: Event) => setSrUrl((e.target as HTMLInputElement).value)} />
+              <s-text-field label="Default Pickup Location" name="srPickup" value={srPickup} onInput={(e: Event) => setSrPickup((e.target as HTMLInputElement).value)} />
+              <s-email-field label="API Email / Username" name="srEmail" value={srEmail} onInput={(e: Event) => setSrEmail((e.target as HTMLInputElement).value)} />
+              <s-password-field label="API Password" name="srPass" value={srPass} placeholder="Enter password to update" onInput={(e: Event) => setSrPass((e.target as HTMLInputElement).value)} />
+              <s-password-field label="API Key (Optional)" name="srKey" value={srKey} onInput={(e: Event) => setSrKey((e.target as HTMLInputElement).value)} />
+            </s-grid>
+            <s-stack direction="inline" gap="base">
+              <s-button variant="primary" disabled={busy} onClick={() => saveConnector('shiprocket')}>Save Shiprocket</s-button>
+              <s-button variant="secondary" disabled={busy} onClick={() => testConnector('shiprocket')}>Test Connection</s-button>
+            </s-stack>
+          </s-stack>
+        </s-section>`
+        : ''}
+      </>
+    );
+  }
+
+  function renderWebhookSection() {
+    return (
+      <s-section heading="Enable / Disable Shopify Webhooks">
+        <s-stack direction="block" gap="base">
+          <s-switch label="Orders Webhooks (orders/create, updated, cancelled, paid, fulfilled)" name="whOrders" checked={statusData?.webhookSettings.orders ?? true} onChange={(e: Event) => toggleWebhook('orders', (e.target as HTMLInputElement).checked)} />
+          <s-switch label="Products Webhooks (products/create, update, delete)" name="whProducts" checked={statusData?.webhookSettings.products ?? true} onChange={(e: Event) => toggleWebhook('products', (e.target as HTMLInputElement).checked)} />
+          <s-switch label="Customers Webhooks (customers/create, update, delete)" name="whCustomers" checked={statusData?.webhookSettings.customers ?? true} onChange={(e: Event) => toggleWebhook('customers', (e.target as HTMLInputElement).checked)} />
+        </s-stack>
+      </s-section>
+    );
+  }
+
+  function renderSyncSection() {
+    return (
+      <s-section heading="First-Time & Historical Sync">
+        <s-stack direction="block" gap="base">
+          <s-grid gridTemplateColumns="1fr 1fr auto" gap="base" alignItems="end">
+            <s-select label="Resource" name="syncResource" value={syncResource} onChange={(e: Event) => setSyncResource((e.target as HTMLSelectElement).value as typeof syncResource)}>
+              <s-option value="all">All (Products, Customers, Orders)</s-option>
+              <s-option value="orders">Orders</s-option>
+              <s-option value="products">Products</s-option>
+              <s-option value="customers">Customers</s-option>
+            </s-select>
+            <s-select label="Sync Range" name="syncPreset" value={syncPreset} onChange={(e: Event) => setSyncPreset((e.target as HTMLSelectElement).value as typeof syncPreset)}>
+              <s-option value="full">Full Sync (All History)</s-option>
+              <s-option value="today">Today</s-option>
+              <s-option value="last_7_days">Last 7 Days</s-option>
+              <s-option value="last_30_days">Last 30 Days</s-option>
+              <s-option value="last_60_days">Last 60 Days</s-option>
+              <s-option value="last_90_days">Last 90 Days</s-option>
+              <s-option value="date_range">Custom Date Range</s-option>
+            </s-select>
+            <s-button variant="primary" disabled={busy} onClick={triggerSync}>Start Sync</s-button>
+          </s-grid>
+
+          {syncPreset === 'date_range' && (
+            <s-grid gridTemplateColumns="1fr 1fr" gap="base">
+              <s-date-field label="Start Date" name="startDate" value={startDate} onChange={(e: Event) => setStartDate((e.target as HTMLInputElement).value)} />
+              <s-date-field label="End Date" name="endDate" value={endDate} onChange={(e: Event) => setEndDate((e.target as HTMLInputElement).value)} />
+            </s-grid>
+          )}
+        </s-stack>
+      </s-section>
+    );
+  }
+
+  function renderStaffSection() {
+    return (
+      <s-section heading="Staff Management (Create, Update & Delete)">
+        <s-stack direction="block" gap="base">
+          <s-box padding="base" background="subdued" border="base" borderRadius="base">
+            <s-stack direction="inline" gap="base" alignItems="center">
+              <s-text type="strong">External Staff Login URL:</s-text>
+              <s-link href={\`\${window.location.origin}/portal\`} target="_blank">
+                {\`\${window.location.origin}/portal\`}
+              </s-link>
+            </s-stack>
+          </s-box>
+
+          <s-box padding="base" border="base" borderRadius="base">
+            <s-stack direction="block" gap="base">
+              <s-heading>Create New Staff User</s-heading>
+              <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr auto" gap="base" alignItems="end">
+                <s-text-field label="Name" name="staffName" value={staffName} onInput={(e: Event) => setStaffName((e.target as HTMLInputElement).value)} />
+                <s-email-field label="Email" name="staffEmail" value={staffEmail} onInput={(e: Event) => setStaffEmail((e.target as HTMLInputElement).value)} />
+                <s-password-field label="Password" name="staffPassword" value={staffPassword} onInput={(e: Event) => setStaffPassword((e.target as HTMLInputElement).value)} />
+                <s-select label="Role" name="staffRole" value={staffRole} onChange={(e: Event) => setStaffRole((e.target as HTMLSelectElement).value as StaffRole)}>
+                  <s-option value="ops_manager">Ops Manager</s-option>
+                  <s-option value="store_staff">Store Staff</s-option>
+                  <s-option value="super_admin">Super Admin</s-option>
+                </s-select>
+                <s-button variant="primary" disabled={busy} onClick={createStaffUser}>Create Staff</s-button>
+              </s-grid>
+            </s-stack>
+          </s-box>
+
+          {editingStaffId !== null && (
+            <s-box padding="base" background="subdued" border="base" borderRadius="base">
+              <s-stack direction="block" gap="base">
+                <s-heading>Update Staff User (#{editingStaffId})</s-heading>
+                <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr" gap="base" alignItems="end">
+                  <s-text-field label="Name" name="editName" value={editName} onInput={(e: Event) => setEditName((e.target as HTMLInputElement).value)} />
+                  <s-email-field label="Email" name="editEmail" value={editEmail} onInput={(e: Event) => setEditEmail((e.target as HTMLInputElement).value)} />
+                  <s-select label="Role" name="editRole" value={editRole} onChange={(e: Event) => setEditRole((e.target as HTMLSelectElement).value as StaffRole)}>
+                    <s-option value="ops_manager">Ops Manager</s-option>
+                    <s-option value="store_staff">Store Staff</s-option>
+                    <s-option value="super_admin">Super Admin</s-option>
+                  </s-select>
+                  <s-password-field label="New Password (Optional)" name="editPassword" value={editPassword} placeholder="Leave blank to keep" onInput={(e: Event) => setEditPassword((e.target as HTMLInputElement).value)} />
+                </s-grid>
+                <s-stack direction="inline" gap="base" alignItems="center">
+                  <s-switch label="Account Active" name="editActive" checked={editActive} onChange={(e: Event) => setEditActive((e.target as HTMLInputElement).checked)} />
+                  <s-button variant="primary" disabled={busy} onClick={saveEditStaff}>Save Changes</s-button>
+                  <s-button variant="secondary" disabled={busy} onClick={() => setEditingStaffId(null)}>Cancel</s-button>
+                </s-stack>
+              </s-stack>
+            </s-box>
+          )}
+
+          <s-table variant="auto">
+            <s-table-header-row>
+              <s-table-header listSlot="primary">Name</s-table-header>
+              <s-table-header>Email</s-table-header>
+              <s-table-header>Role</s-table-header>
+              <s-table-header>Status</s-table-header>
+              <s-table-header>Actions</s-table-header>
+            </s-table-header-row>
+            <s-table-body>
+              {staffList.map((u) => (
+                <s-table-row key={u.id}>
+                  <s-table-cell>{u.name}</s-table-cell>
+                  <s-table-cell>{u.email}</s-table-cell>
+                  <s-table-cell>{u.role}</s-table-cell>
+                  <s-table-cell>
+                    <s-badge tone={u.is_active ? 'success' : 'critical'}>{u.is_active ? 'Active' : 'Disabled'}</s-badge>
+                  </s-table-cell>
+                  <s-table-cell>
+                    <s-stack direction="inline" gap="small">
+                      <s-button variant="secondary" disabled={busy} onClick={() => startEditStaff(u)}>Edit</s-button>
+                      <s-button variant="secondary" disabled={busy} onClick={() => toggleStaffActive(u)}>{u.is_active ? 'Disable' : 'Enable'}</s-button>
+                      {confirmDeleteId === u.id ? (
+                        <>
+                          <s-button variant="primary" tone="critical" disabled={busy} onClick={() => deleteStaffUser(u.id)}>Confirm Delete</s-button>
+                          <s-button variant="secondary" disabled={busy} onClick={() => setConfirmDeleteId(null)}>Cancel</s-button>
+                        </>
+                      ) : (
+                        <s-button variant="secondary" tone="critical" disabled={busy} onClick={() => setConfirmDeleteId(u.id)}>Delete</s-button>
+                      )}
+                    </s-stack>
+                  </s-table-cell>
+                </s-table-row>
+              ))}
+            </s-table-body>
+          </s-table>
+        </s-stack>
+      </s-section>
+    );
+  }
+
+  function renderOnboardingWizard() {
+    const stepsCompleted = statusData?.shop?.onboarding_steps || {};
+    const stepDefs: Array<{ num: number; key: 'connectors' | 'webhooks' | 'sync' | 'staff'; title: string; desc: string }> = [
+      { num: 1, key: 'connectors', title: '1. Connect Integrations', desc: 'Configure Wondersoft / Shiprocket credentials' },
+      { num: 2, key: 'webhooks', title: '2. Configure Webhooks', desc: 'Enable Orders, Products & Customers webhooks' },
+      { num: 3, key: 'sync', title: '3. Initial Data Sync', desc: 'Sync existing Shopify orders, products & customers' },
+      { num: 4, key: 'staff', title: '4. Create Staff Access', desc: 'Create staff logins for external Orders Portal' },
+    ];
+    const completedCount = stepDefs.filter((s) => Boolean(stepsCompleted[s.key])).length;
+    const allDone = Boolean(statusData?.shop?.onboarding_completed);
+
+    if (allDone) {
+      return (
+        <>
+          <s-banner heading="App Setup Complete" tone="success">
+            <s-stack direction="inline" gap="base" alignItems="center">
+              <s-text>All onboarding steps are completed. Use the sidebar or buttons above to manage Connectors, Webhooks, Sync, or Staff Users.</s-text>
+              <s-button variant="secondary" disabled={busy} onClick={() => updateOnboarding({ reset: true })}>
+                Re-open Setup Steps
+              </s-button>
+            </s-stack>
+          </s-banner>
+          <s-section heading="Store Overview">
+            <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr" gap="base">
+              <s-box padding="base" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Orders</s-text>
+                  <s-heading>{String(statusData?.counts.orders ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+              <s-box padding="base" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Products</s-text>
+                  <s-heading>{String(statusData?.counts.products ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+              <s-box padding="base" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Synced Customers</s-text>
+                  <s-heading>{String(statusData?.counts.customers ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+              <s-box padding="base" border="base" borderRadius="base">
+                <s-stack direction="block" gap="small">
+                  <s-text color="subdued">Active Staff</s-text>
+                  <s-heading>{String(statusData?.counts.staff ?? 0)}</s-heading>
+                </s-stack>
+              </s-box>
+            </s-grid>
+          </s-section>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <s-section heading={\`Setup Guide — Complete Steps One by One (\${completedCount}/4 Completed)\`}>
+          <s-stack direction="block" gap="base">
+            <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr" gap="base">
+              {stepDefs.map((s) => {
+                const isDone = Boolean(stepsCompleted[s.key]);
+                const isCurrent = setupStep === s.num;
+                return (
+                  <s-box key={s.key} padding="base" background={isCurrent ? 'subdued' : 'base'} border="base" borderRadius="base">
+                    <s-stack direction="block" gap="small">
+                      <s-stack direction="inline" gap="small" alignItems="center">
+                        <s-badge tone={isDone ? 'success' : isCurrent ? 'info' : 'neutral'}>
+                          {isDone ? 'Completed' : isCurrent ? 'Current' : 'Pending'}
+                        </s-badge>
+                      </s-stack>
+                      <s-text type="strong">{s.title}</s-text>
+                      <s-text color="subdued">{s.desc}</s-text>
+                      <s-button
+                        variant={isCurrent ? 'primary' : 'secondary'}
+                        onClick={() => updateOnboarding({ currentStep: s.num })}
+                      >
+                        {isCurrent ? \`Step \${s.num} Active\` : \`Open Step \${s.num}\`}
+                      </s-button>
+                    </s-stack>
+                  </s-box>
+                );
+              })}
+            </s-grid>
+          </s-stack>
+        </s-section>
+
+        {setupStep === 1 && (
+          <>
+            {renderConnectorSections()}
+            <s-section>
+              <s-stack direction="inline" gap="base">
+                <s-button variant="primary" disabled={busy} onClick={() => updateOnboarding({ completedStep: 'connectors', currentStep: 2 })}>
+                  Complete Step 1 & Continue to Step 2
+                </s-button>
+              </s-stack>
+            </s-section>
+          </>
+        )}
+
+        {setupStep === 2 && (
+          <>
+            {renderWebhookSection()}
+            <s-section>
+              <s-stack direction="inline" gap="base">
+                <s-button variant="secondary" disabled={busy} onClick={() => updateOnboarding({ currentStep: 1 })}>Back to Step 1</s-button>
+                <s-button variant="primary" disabled={busy} onClick={() => updateOnboarding({ completedStep: 'webhooks', currentStep: 3 })}>
+                  Complete Step 2 & Continue to Step 3
+                </s-button>
+              </s-stack>
+            </s-section>
+          </>
+        )}
+
+        {setupStep === 3 && (
+          <>
+            {renderSyncSection()}
+            <s-section>
+              <s-stack direction="inline" gap="base">
+                <s-button variant="secondary" disabled={busy} onClick={() => updateOnboarding({ currentStep: 2 })}>Back to Step 2</s-button>
+                <s-button variant="primary" disabled={busy} onClick={() => updateOnboarding({ completedStep: 'sync', currentStep: 4 })}>
+                  Complete Step 3 & Continue to Step 4
+                </s-button>
+              </s-stack>
+            </s-section>
+          </>
+        )}
+
+        {setupStep === 4 && (
+          <>
+            {renderStaffSection()}
+            <s-section>
+              <s-stack direction="inline" gap="base">
+                <s-button variant="secondary" disabled={busy} onClick={() => updateOnboarding({ currentStep: 3 })}>Back to Step 3</s-button>
+                <s-button variant="primary" disabled={busy} onClick={() => updateOnboarding({ completedStep: 'staff', currentStep: 4, completed: true })}>
+                  Finish Setup
+                </s-button>
+              </s-stack>
+            </s-section>
+          </>
+        )}
+      </>
+    );
   }
 
   if (!isEmbedded) {
@@ -322,6 +779,14 @@ export default function App() {
 
   return (
     <s-page heading="${appTitle}">
+      <s-app-nav>
+        <s-link href="/" rel="home" onClick={(e: Event) => { e.preventDefault(); navigateTo('setup'); }}>Setup Guide</s-link>
+        <s-link href="/connectors" onClick={(e: Event) => { e.preventDefault(); navigateTo('connectors'); }}>Connections</s-link>
+        <s-link href="/webhooks" onClick={(e: Event) => { e.preventDefault(); navigateTo('webhooks'); }}>Webhooks</s-link>
+        <s-link href="/sync" onClick={(e: Event) => { e.preventDefault(); navigateTo('sync'); }}>Data Sync</s-link>
+        <s-link href="/staff" onClick={(e: Event) => { e.preventDefault(); navigateTo('staff'); }}>Staff Users</s-link>
+      </s-app-nav>
+
       {banner && (
         <s-banner heading={banner.tone === 'critical' ? 'Error' : 'Notice'} tone={banner.tone} dismissible>
           {banner.text}
@@ -344,143 +809,21 @@ export default function App() {
 
       <s-section>
         <s-stack direction="inline" gap="base">
-          <s-button variant={tab === 'connectors' ? 'primary' : 'secondary'} onClick={() => setTab('connectors')}>Connections</s-button>
-          <s-button variant={tab === 'sync' ? 'primary' : 'secondary'} onClick={() => setTab('sync')}>Initial Sync</s-button>
-          <s-button variant={tab === 'webhooks' ? 'primary' : 'secondary'} onClick={() => setTab('webhooks')}>Webhooks</s-button>
-          <s-button variant={tab === 'staff' ? 'primary' : 'secondary'} onClick={() => setTab('staff')}>Staff Access ({String(statusData?.counts.staff ?? 0)})</s-button>
+          <s-button variant={page === 'setup' ? 'primary' : 'secondary'} onClick={() => navigateTo('setup')}>Setup Guide</s-button>
+          <s-button variant={page === 'connectors' ? 'primary' : 'secondary'} onClick={() => navigateTo('connectors')}>Connections</s-button>
+          <s-button variant={page === 'webhooks' ? 'primary' : 'secondary'} onClick={() => navigateTo('webhooks')}>Webhooks</s-button>
+          <s-button variant={page === 'sync' ? 'primary' : 'secondary'} onClick={() => navigateTo('sync')}>Data Sync</s-button>
+          <s-button variant={page === 'staff' ? 'primary' : 'secondary'} onClick={() => navigateTo('staff')}>
+            Staff Users ({String(statusData?.counts.staff ?? 0)})
+          </s-button>
         </s-stack>
       </s-section>
 
-      {tab === 'connectors' && (
-        <>
-          ${hasWondersoft
-        ? `<s-section heading="Wondersoft ERP Connector">
-            <s-stack direction="block" gap="base">
-              <s-switch label="Enable Wondersoft" name="wsEnabled" checked={wsEnabled} onChange={(e: Event) => setWsEnabled((e.target as HTMLInputElement).checked)} />
-              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                <s-text-field label="API URL" name="wsUrl" value={wsUrl} placeholder="https://.../eShopaidService.svc" onInput={(e: Event) => setWsUrl((e.target as HTMLInputElement).value)} />
-                <s-text-field label="Store Code (Optional)" name="wsStore" value={wsStore} onInput={(e: Event) => setWsStore((e.target as HTMLInputElement).value)} />
-                <s-text-field label="Username" name="wsUser" value={wsUser} onInput={(e: Event) => setWsUser((e.target as HTMLInputElement).value)} />
-                <s-password-field label="Password" name="wsPass" value={wsPass} placeholder="Enter password to update" onInput={(e: Event) => setWsPass((e.target as HTMLInputElement).value)} />
-              </s-grid>
-              <s-stack direction="inline" gap="base">
-                <s-button variant="primary" disabled={busy} onClick={() => saveConnector('wondersoft')}>Save Wondersoft</s-button>
-                <s-button variant="secondary" disabled={busy} onClick={() => testConnector('wondersoft')}>Test Connection</s-button>
-              </s-stack>
-            </s-stack>
-          </s-section>`
-        : ''}
-          ${hasShiprocket
-        ? `<s-section heading="Shiprocket Connector">
-            <s-stack direction="block" gap="base">
-              <s-switch label="Enable Shiprocket" name="srEnabled" checked={srEnabled} onChange={(e: Event) => setSrEnabled((e.target as HTMLInputElement).checked)} />
-              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                <s-text-field label="API URL" name="srUrl" value={srUrl} onInput={(e: Event) => setSrUrl((e.target as HTMLInputElement).value)} />
-                <s-text-field label="Default Pickup Location" name="srPickup" value={srPickup} onInput={(e: Event) => setSrPickup((e.target as HTMLInputElement).value)} />
-                <s-email-field label="API Email / Username" name="srEmail" value={srEmail} onInput={(e: Event) => setSrEmail((e.target as HTMLInputElement).value)} />
-                <s-password-field label="API Password" name="srPass" value={srPass} placeholder="Enter password to update" onInput={(e: Event) => setSrPass((e.target as HTMLInputElement).value)} />
-                <s-password-field label="API Key (Optional)" name="srKey" value={srKey} onInput={(e: Event) => setSrKey((e.target as HTMLInputElement).value)} />
-              </s-grid>
-              <s-stack direction="inline" gap="base">
-                <s-button variant="primary" disabled={busy} onClick={() => saveConnector('shiprocket')}>Save Shiprocket</s-button>
-                <s-button variant="secondary" disabled={busy} onClick={() => testConnector('shiprocket')}>Test Connection</s-button>
-              </s-stack>
-            </s-stack>
-          </s-section>`
-        : ''}
-        </>
-      )}
-
-      {tab === 'sync' && (
-        <s-section heading="First-Time & Historical Sync">
-          <s-stack direction="block" gap="base">
-            <s-grid gridTemplateColumns="1fr 1fr auto" gap="base" alignItems="end">
-              <s-select label="Resource" name="syncResource" value={syncResource} onChange={(e: Event) => setSyncResource((e.target as HTMLSelectElement).value as typeof syncResource)}>
-                <s-option value="all">All (Products, Customers, Orders)</s-option>
-                <s-option value="orders">Orders</s-option>
-                <s-option value="products">Products</s-option>
-                <s-option value="customers">Customers</s-option>
-              </s-select>
-              <s-select label="Sync Range" name="syncPreset" value={syncPreset} onChange={(e: Event) => setSyncPreset((e.target as HTMLSelectElement).value as typeof syncPreset)}>
-                <s-option value="full">Full Sync (All History)</s-option>
-                <s-option value="today">Today</s-option>
-                <s-option value="last_7_days">Last 7 Days</s-option>
-                <s-option value="last_30_days">Last 30 Days</s-option>
-                <s-option value="last_60_days">Last 60 Days</s-option>
-                <s-option value="last_90_days">Last 90 Days</s-option>
-                <s-option value="date_range">Custom Date Range</s-option>
-              </s-select>
-              <s-button variant="primary" disabled={busy} onClick={triggerSync}>Start Sync</s-button>
-            </s-grid>
-
-            {syncPreset === 'date_range' && (
-              <s-grid gridTemplateColumns="1fr 1fr" gap="base">
-                <s-date-field label="Start Date" name="startDate" value={startDate} onChange={(e: Event) => setStartDate((e.target as HTMLInputElement).value)} />
-                <s-date-field label="End Date" name="endDate" value={endDate} onChange={(e: Event) => setEndDate((e.target as HTMLInputElement).value)} />
-              </s-grid>
-            )}
-          </s-stack>
-        </s-section>
-      )}
-
-      {tab === 'webhooks' && (
-        <s-section heading="Enable / Disable Shopify Webhooks">
-          <s-stack direction="block" gap="base">
-            <s-switch label="Orders Webhooks (orders/create, updated, cancelled, paid, fulfilled)" name="whOrders" checked={statusData?.webhookSettings.orders ?? true} onChange={(e: Event) => toggleWebhook('orders', (e.target as HTMLInputElement).checked)} />
-            <s-switch label="Products Webhooks (products/create, update, delete)" name="whProducts" checked={statusData?.webhookSettings.products ?? true} onChange={(e: Event) => toggleWebhook('products', (e.target as HTMLInputElement).checked)} />
-            <s-switch label="Customers Webhooks (customers/create, update, delete)" name="whCustomers" checked={statusData?.webhookSettings.customers ?? true} onChange={(e: Event) => toggleWebhook('customers', (e.target as HTMLInputElement).checked)} />
-          </s-stack>
-        </s-section>
-      )}
-
-      {tab === 'staff' && (
-        <s-section heading="Staff Users & External Access Link">
-          <s-stack direction="block" gap="base">
-            <s-box padding="base" background="subdued" border="base" borderRadius="base">
-              <s-stack direction="inline" gap="base" alignItems="center">
-                <s-text type="strong">External Staff Login URL:</s-text>
-                <s-link href={\`\${window.location.origin}/portal\`} target="_blank">
-                  {\`\${window.location.origin}/portal\`}
-                </s-link>
-              </s-stack>
-            </s-box>
-            <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr auto" gap="base" alignItems="end">
-              <s-text-field label="Name" name="staffName" value={staffName} onInput={(e: Event) => setStaffName((e.target as HTMLInputElement).value)} />
-              <s-email-field label="Email" name="staffEmail" value={staffEmail} onInput={(e: Event) => setStaffEmail((e.target as HTMLInputElement).value)} />
-              <s-password-field label="Password" name="staffPassword" value={staffPassword} onInput={(e: Event) => setStaffPassword((e.target as HTMLInputElement).value)} />
-              <s-select label="Role" name="staffRole" value={staffRole} onChange={(e: Event) => setStaffRole((e.target as HTMLSelectElement).value as typeof staffRole)}>
-                <s-option value="ops_manager">Ops Manager</s-option>
-                <s-option value="store_staff">Store Staff</s-option>
-                <s-option value="super_admin">Super Admin</s-option>
-              </s-select>
-              <s-button variant="primary" disabled={busy} onClick={createStaffUser}>Create Staff</s-button>
-            </s-grid>
-
-            <s-table variant="auto">
-              <s-table-header-row>
-                <s-table-header listSlot="primary">Name</s-table-header>
-                <s-table-header>Email</s-table-header>
-                <s-table-header>Role</s-table-header>
-                <s-table-header>Status</s-table-header>
-                <s-table-header>Action</s-table-header>
-              </s-table-header-row>
-              <s-table-body>
-                {staffList.map((u) => (
-                  <s-table-row key={u.id}>
-                    <s-table-cell>{u.name}</s-table-cell>
-                    <s-table-cell>{u.email}</s-table-cell>
-                    <s-table-cell>{u.role}</s-table-cell>
-                    <s-table-cell><s-badge tone={u.is_active ? 'success' : 'critical'}>{u.is_active ? 'Active' : 'Disabled'}</s-badge></s-table-cell>
-                    <s-table-cell>
-                      <s-button variant="secondary" onClick={() => toggleStaffActive(u)}>{u.is_active ? 'Disable' : 'Enable'}</s-button>
-                    </s-table-cell>
-                  </s-table-row>
-                ))}
-              </s-table-body>
-            </s-table>
-          </s-stack>
-        </s-section>
-      )}
+      {page === 'setup' && renderOnboardingWizard()}
+      {page === 'connectors' && renderConnectorSections()}
+      {page === 'webhooks' && renderWebhookSection()}
+      {page === 'sync' && renderSyncSection()}
+      {page === 'staff' && renderStaffSection()}
     </s-page>
   );
 }

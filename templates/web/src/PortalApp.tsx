@@ -1,12 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, LogOut, RefreshCw, Search, ShoppingCart } from 'lucide-react';
+import { Eye, LogOut, Pencil, Plus, RefreshCw, Search, ShoppingCart, Trash2, Users } from 'lucide-react';
+
+type PortalView = 'orders' | 'staff';
+type StaffRole = 'super_admin' | 'ops_manager' | 'store_staff';
+
+function portalViewFromPath(pathname: string): PortalView {
+  return pathname.startsWith('/portal/staff') ? 'staff' : 'orders';
+}
 
 interface StaffUser {
   id: number;
   email: string;
   name: string;
-  role: string;
+  role: StaffRole;
   shop_domain: string | null;
+  is_active?: boolean;
+  created_at?: string;
 }
 
 interface Shop {
@@ -62,6 +71,7 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
 export default function App() {
   const [user, setUser] = useState<StaffUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [view, setView] = useState<PortalView>(() => portalViewFromPath(window.location.pathname));
   const [shops, setShops] = useState<Shop[]>([]);
   const [selectedShop, setSelectedShop] = useState('');
 
@@ -86,6 +96,39 @@ export default function App() {
     order: Record<string, unknown>;
     lineItems: Array<Record<string, unknown>>;
   } | null>(null);
+
+  // Staff management state (Create, Update, Delete)
+  const [staffList, setStaffList] = useState<StaffUser[]>([]);
+  const [staffLoading, setStaffLoading] = useState(false);
+  const [staffMsg, setStaffMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState<StaffRole>('ops_manager');
+  const [newShopDomain, setNewShopDomain] = useState('');
+  const [editingStaff, setEditingStaff] = useState<StaffUser | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editRole, setEditRole] = useState<StaffRole>('ops_manager');
+  const [editActive, setEditActive] = useState(true);
+  const [editPassword, setEditPassword] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+
+  const canManageStaff = Boolean(user && (user.role === 'super_admin' || user.role === 'ops_manager'));
+
+  const switchView = useCallback((next: PortalView) => {
+    setView(next);
+    const nextPath = next === 'staff' ? '/portal/staff' : '/portal';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setView(portalViewFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const loadSession = useCallback(async () => {
     try {
@@ -131,11 +174,100 @@ export default function App() {
     }
   }, [user, selectedShop, search, financialFilter, fulfillmentFilter, page]);
 
-  useEffect(() => {
-    if (user) {
-      loadOrders();
+  const loadStaff = useCallback(async () => {
+    if (!canManageStaff) return;
+    setStaffLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (!user?.shop_domain && selectedShop) qs.set('shop_domain', selectedShop);
+      const res = await api<{ staff: StaffUser[] }>(`/api/portal/staff?${qs.toString()}`);
+      setStaffList(res.staff || []);
+    } catch (err) {
+      setStaffMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setStaffLoading(false);
     }
-  }, [user, loadOrders]);
+  }, [canManageStaff, user, selectedShop]);
+
+  useEffect(() => {
+    if (user && view === 'orders') {
+      loadOrders();
+    } else if (user && view === 'staff' && canManageStaff) {
+      loadStaff();
+    }
+  }, [user, view, canManageStaff, loadOrders, loadStaff]);
+
+  async function handleCreateStaff(e: React.FormEvent) {
+    e.preventDefault();
+    setStaffMsg(null);
+    try {
+      await api('/api/portal/staff', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newName,
+          email: newEmail,
+          password: newPassword,
+          role: newRole,
+          shop_domain: user?.shop_domain || newShopDomain || selectedShop || null,
+        }),
+      });
+      setNewName('');
+      setNewEmail('');
+      setNewPassword('');
+      setStaffMsg({ tone: 'ok', text: 'Staff user created successfully.' });
+      await loadStaff();
+    } catch (err) {
+      setStaffMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  function startEdit(s: StaffUser) {
+    setEditingStaff(s);
+    setEditName(s.name);
+    setEditEmail(s.email);
+    setEditRole(s.role);
+    setEditActive(s.is_active !== false);
+    setEditPassword('');
+    setConfirmDeleteId(null);
+  }
+
+  async function handleUpdateStaff(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setStaffMsg(null);
+    try {
+      const payload: Record<string, unknown> = {
+        name: editName,
+        email: editEmail,
+        role: editRole,
+        is_active: editActive,
+      };
+      if (editPassword.trim()) payload.password = editPassword.trim();
+      await api(`/api/portal/staff/${editingStaff.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setEditingStaff(null);
+      setEditPassword('');
+      setStaffMsg({ tone: 'ok', text: 'Staff user updated successfully.' });
+      await loadStaff();
+    } catch (err) {
+      setStaffMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function handleDeleteStaff(id: number) {
+    setStaffMsg(null);
+    try {
+      await api(`/api/portal/staff/${id}`, { method: 'DELETE' });
+      setConfirmDeleteId(null);
+      if (editingStaff?.id === id) setEditingStaff(null);
+      setStaffMsg({ tone: 'ok', text: 'Staff user deleted.' });
+      await loadStaff();
+    } catch (err) {
+      setStaffMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -209,9 +341,15 @@ export default function App() {
           <small>Staff Orders Portal</small>
         </div>
 
-        <button className="nav-btn active">
+        <button className={`nav-btn ${view === 'orders' ? 'active' : ''}`} onClick={() => switchView('orders')}>
           <ShoppingCart size={16} /> Orders
         </button>
+
+        {canManageStaff && (
+          <button className={`nav-btn ${view === 'staff' ? 'active' : ''}`} onClick={() => switchView('staff')}>
+            <Users size={16} /> Staff
+          </button>
+        )}
 
         <div className="sidebar-footer">
           <div style={{ fontWeight: 600, color: '#e2e8f0' }}>{user.name}</div>
@@ -224,6 +362,142 @@ export default function App() {
       </aside>
 
       <main className="main">
+        {view === 'staff' && canManageStaff ? (
+          <>
+            <div className="topbar">
+              <h1>Staff Management ({staffList.length})</h1>
+              <div className="controls">
+                <button className="btn btn-secondary" onClick={loadStaff} disabled={staffLoading}>
+                  <RefreshCw size={14} /> Refresh
+                </button>
+              </div>
+            </div>
+
+            {staffMsg && (
+              <div
+                className="panel"
+                style={{
+                  background: staffMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
+                  borderColor: staffMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
+                  color: staffMsg.tone === 'err' ? '#991b1b' : '#166534',
+                }}
+              >
+                {staffMsg.text}
+              </div>
+            )}
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2>Create Staff User</h2>
+              </div>
+              <form className="controls" onSubmit={handleCreateStaff}>
+                <input required placeholder="Full Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                <input required type="email" placeholder="Email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+                <input required minLength={6} type="password" placeholder="Password (min 6)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                <select value={newRole} onChange={(e) => setNewRole(e.target.value as StaffRole)}>
+                  <option value="ops_manager">Ops Manager</option>
+                  <option value="store_staff">Store Staff</option>
+                  <option value="super_admin">Super Admin</option>
+                </select>
+                {!user.shop_domain && shops.length > 0 && (
+                  <select value={newShopDomain} onChange={(e) => setNewShopDomain(e.target.value)}>
+                    <option value="">All Stores (Global)</option>
+                    {shops.map((s) => (
+                      <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                    ))}
+                  </select>
+                )}
+                <button type="submit" className="btn btn-primary">
+                  <Plus size={14} /> Create Staff
+                </button>
+              </form>
+            </div>
+
+            {editingStaff && (
+              <div className="panel">
+                <div className="panel-header">
+                  <h2>Update Staff User: {editingStaff.name}</h2>
+                  <button className="btn btn-secondary" onClick={() => setEditingStaff(null)}>Cancel</button>
+                </div>
+                <form className="controls" onSubmit={handleUpdateStaff}>
+                  <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                  <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+                  <select value={editRole} onChange={(e) => setEditRole(e.target.value as StaffRole)}>
+                    <option value="ops_manager">Ops Manager</option>
+                    <option value="store_staff">Store Staff</option>
+                    <option value="super_admin">Super Admin</option>
+                  </select>
+                  <input type="password" minLength={6} placeholder="New Password (optional)" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                    <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
+                    Active
+                  </label>
+                  <button type="submit" className="btn btn-primary">Save Changes</button>
+                </form>
+              </div>
+            )}
+
+            <div className="panel">
+              {staffLoading ? (
+                <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading staff users...</p>
+              ) : staffList.length === 0 ? (
+                <p style={{ color: 'var(--muted)', fontSize: 13 }}>No staff users found.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Store</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staffList.map((s) => (
+                      <tr key={s.id}>
+                        <td><strong>{s.name}</strong></td>
+                        <td>{s.email}</td>
+                        <td>{s.shop_domain || 'All Stores'}</td>
+                        <td>{s.role}</td>
+                        <td>
+                          <span className={`badge ${s.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                            {s.is_active !== false ? 'Active' : 'Disabled'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="controls">
+                            <button className="btn btn-secondary" onClick={() => startEdit(s)}>
+                              <Pencil size={13} /> Edit
+                            </button>
+                            {s.id !== user.id && (
+                              confirmDeleteId === s.id ? (
+                                <>
+                                  <button className="btn btn-primary" style={{ background: '#dc2626' }} onClick={() => handleDeleteStaff(s.id)}>
+                                    Confirm Delete
+                                  </button>
+                                  <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
+                                  <Trash2 size={13} /> Delete
+                                </button>
+                              )
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        ) : (
+        <>
         <div className="topbar">
           <h1>Orders ({total})</h1>
           <div className="controls">
@@ -397,6 +671,8 @@ export default function App() {
               </table>
             </div>
           </div>
+        )}
+        </>
         )}
       </main>
     </div>
