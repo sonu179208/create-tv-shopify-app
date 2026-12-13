@@ -730,15 +730,45 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         execSync('npm install --include=dev', { cwd: targetDir, stdio: 'inherit' });
     }
     if (opts.linkShopify) {
-        console.log('\nLinking with Shopify CLI (shopify app config link)...');
-        const linkRes = spawnSync('shopify', ['app', 'config', 'link'], {
-            cwd: targetDir,
-            stdio: 'inherit',
+        const check = spawnSync('shopify', ['version'], {
             shell: process.platform === 'win32',
+            stdio: 'ignore',
         });
-        if (linkRes.error) {
-            console.warn(`Warning: Unable to run "shopify app config link": ${linkRes.error.message}`);
-            console.warn('Make sure Shopify CLI is installed: npm install -g @shopify/cli@latest');
+        let hasShopifyCli = check.status === 0;
+        if (!hasShopifyCli && !opts.yes && process.stdin.isTTY) {
+            const rl2 = readline.createInterface({ input, output });
+            try {
+                const ans = (await rl2.question('\nShopify CLI not found. Install now via "npm install -g @shopify/cli@latest"? (Y/n): '))
+                    .trim()
+                    .toLowerCase();
+                if (ans !== 'n' && ans !== 'no') {
+                    console.log('Installing @shopify/cli@latest globally...');
+                    const inst = spawnSync('npm', ['install', '-g', '@shopify/cli@latest'], {
+                        stdio: 'inherit',
+                        shell: process.platform === 'win32',
+                    });
+                    hasShopifyCli = inst.status === 0;
+                }
+            }
+            finally {
+                rl2.close();
+            }
+        }
+        if (hasShopifyCli) {
+            console.log('\nLinking with Shopify CLI (shopify app config link)...');
+            const linkRes = spawnSync('shopify', ['app', 'config', 'link'], {
+                cwd: targetDir,
+                stdio: 'inherit',
+                shell: process.platform === 'win32',
+            });
+            if (linkRes.error || linkRes.status !== 0) {
+                console.warn('Shopify CLI linking did not complete. You can re-run "shopify app config link" inside the app folder anytime.');
+            }
+        }
+        else {
+            console.warn('\nShopify CLI is not installed on this system.');
+            console.warn('Option A: Install Shopify CLI -> npm install -g @shopify/cli@latest && shopify app config link');
+            console.warn('Option B: Skip CLI -> create app in Shopify Partners Dashboard and set SHOPIFY_API_KEY & SHOPIFY_API_SECRET in .env');
         }
     }
     console.log(`
