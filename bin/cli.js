@@ -616,13 +616,21 @@ export default function App() {
     ];
     const completedCount = stepDefs.filter((s) => Boolean(stepsCompleted[s.key])).length;
     const allDone = Boolean(statusData?.shop?.onboarding_completed);
+    const maxUnlockedStep = !stepsCompleted.connectors
+      ? 1
+      : !stepsCompleted.webhooks
+        ? 2
+        : !stepsCompleted.sync
+          ? 3
+          : 4;
+    const activeStep = Math.min(Math.max(setupStep, 1), maxUnlockedStep);
 
     if (allDone) {
       return (
         <>
           <s-banner heading="App Setup Complete" tone="success">
             <s-stack direction="inline" gap="base" alignItems="center">
-              <s-text>All onboarding steps are completed. Use the sidebar or buttons above to manage Connectors, Webhooks, Sync, or Staff Users.</s-text>
+              <s-text>All onboarding steps are completed. Use the sidebar or tabs above to manage Connections, Webhooks, Sync, or Staff Users.</s-text>
               <s-button variant="secondary" disabled={busy} onClick={() => updateOnboarding({ reset: true })}>
                 Re-open Setup Steps
               </s-button>
@@ -667,23 +675,30 @@ export default function App() {
             <s-grid gridTemplateColumns="1fr 1fr 1fr 1fr" gap="base">
               {stepDefs.map((s) => {
                 const isDone = Boolean(stepsCompleted[s.key]);
-                const isCurrent = setupStep === s.num;
+                const isUnlocked = s.num <= maxUnlockedStep;
+                const isCurrent = activeStep === s.num;
                 return (
                   <s-box key={s.key} padding="base" background={isCurrent ? 'subdued' : 'base'} border="base" borderRadius="base">
                     <s-stack direction="block" gap="small">
                       <s-stack direction="inline" gap="small" alignItems="center">
                         <s-badge tone={isDone ? 'success' : isCurrent ? 'info' : 'neutral'}>
-                          {isDone ? 'Completed' : isCurrent ? 'Current' : 'Pending'}
+                          {isDone ? 'Completed' : isCurrent ? 'Current' : isUnlocked ? 'Unlocked' : 'Locked'}
                         </s-badge>
                       </s-stack>
                       <s-text type="strong">{s.title}</s-text>
                       <s-text color="subdued">{s.desc}</s-text>
-                      <s-button
-                        variant={isCurrent ? 'primary' : 'secondary'}
-                        onClick={() => updateOnboarding({ currentStep: s.num })}
-                      >
-                        {isCurrent ? \`Step \${s.num} Active\` : \`Open Step \${s.num}\`}
-                      </s-button>
+                      {isUnlocked ? (
+                        <s-button
+                          variant={isCurrent ? 'primary' : 'secondary'}
+                          onClick={() => updateOnboarding({ currentStep: s.num })}
+                        >
+                          {isCurrent ? \`Step \${s.num} Active\` : \`Open Step \${s.num}\`}
+                        </s-button>
+                      ) : (
+                        <s-button variant="secondary" disabled>
+                          Complete Step {s.num - 1} First
+                        </s-button>
+                      )}
                     </s-stack>
                   </s-box>
                 );
@@ -692,7 +707,7 @@ export default function App() {
           </s-stack>
         </s-section>
 
-        {setupStep === 1 && (
+        {activeStep === 1 && (
           <>
             {renderConnectorSections()}
             <s-section>
@@ -705,7 +720,7 @@ export default function App() {
           </>
         )}
 
-        {setupStep === 2 && (
+        {activeStep === 2 && (
           <>
             {renderWebhookSection()}
             <s-section>
@@ -719,7 +734,7 @@ export default function App() {
           </>
         )}
 
-        {setupStep === 3 && (
+        {activeStep === 3 && (
           <>
             {renderSyncSection()}
             <s-section>
@@ -733,7 +748,7 @@ export default function App() {
           </>
         )}
 
-        {setupStep === 4 && (
+        {activeStep === 4 && (
           <>
             {renderStaffSection()}
             <s-section>
@@ -777,14 +792,20 @@ export default function App() {
     );
   }
 
+  const onboardingComplete = Boolean(statusData?.shop?.onboarding_completed);
+
   return (
     <s-page heading="${appTitle}">
       <ui-nav-menu>
         <a href="/" rel="home" onClick={(e) => { e.preventDefault(); navigateTo('setup'); }}>Setup Guide</a>
-        <a href="/connectors" onClick={(e) => { e.preventDefault(); navigateTo('connectors'); }}>Connections</a>
-        <a href="/webhooks" onClick={(e) => { e.preventDefault(); navigateTo('webhooks'); }}>Webhooks</a>
-        <a href="/sync" onClick={(e) => { e.preventDefault(); navigateTo('sync'); }}>Data Sync</a>
-        <a href="/staff" onClick={(e) => { e.preventDefault(); navigateTo('staff'); }}>Staff Users</a>
+        {onboardingComplete && (
+          <>
+            <a href="/connectors" onClick={(e) => { e.preventDefault(); navigateTo('connectors'); }}>Connections</a>
+            <a href="/webhooks" onClick={(e) => { e.preventDefault(); navigateTo('webhooks'); }}>Webhooks</a>
+            <a href="/sync" onClick={(e) => { e.preventDefault(); navigateTo('sync'); }}>Data Sync</a>
+            <a href="/staff" onClick={(e) => { e.preventDefault(); navigateTo('staff'); }}>Staff Users</a>
+          </>
+        )}
       </ui-nav-menu>
 
       {banner && (
@@ -807,23 +828,31 @@ export default function App() {
         </s-banner>
       )}
 
-      <s-section>
-        <s-stack direction="inline" gap="base">
-          <s-button variant={page === 'setup' ? 'primary' : 'secondary'} onClick={() => navigateTo('setup')}>Setup Guide</s-button>
-          <s-button variant={page === 'connectors' ? 'primary' : 'secondary'} onClick={() => navigateTo('connectors')}>Connections</s-button>
-          <s-button variant={page === 'webhooks' ? 'primary' : 'secondary'} onClick={() => navigateTo('webhooks')}>Webhooks</s-button>
-          <s-button variant={page === 'sync' ? 'primary' : 'secondary'} onClick={() => navigateTo('sync')}>Data Sync</s-button>
-          <s-button variant={page === 'staff' ? 'primary' : 'secondary'} onClick={() => navigateTo('staff')}>
-            Staff Users ({String(statusData?.counts.staff ?? 0)})
-          </s-button>
-        </s-stack>
-      </s-section>
+      {onboardingComplete && (
+        <s-section>
+          <s-stack direction="inline" gap="base">
+            <s-button variant={page === 'setup' ? 'primary' : 'secondary'} onClick={() => navigateTo('setup')}>Overview</s-button>
+            <s-button variant={page === 'connectors' ? 'primary' : 'secondary'} onClick={() => navigateTo('connectors')}>Connections</s-button>
+            <s-button variant={page === 'webhooks' ? 'primary' : 'secondary'} onClick={() => navigateTo('webhooks')}>Webhooks</s-button>
+            <s-button variant={page === 'sync' ? 'primary' : 'secondary'} onClick={() => navigateTo('sync')}>Data Sync</s-button>
+            <s-button variant={page === 'staff' ? 'primary' : 'secondary'} onClick={() => navigateTo('staff')}>
+              Staff Users ({String(statusData?.counts.staff ?? 0)})
+            </s-button>
+          </s-stack>
+        </s-section>
+      )}
 
-      {page === 'setup' && renderOnboardingWizard()}
-      {page === 'connectors' && renderConnectorSections()}
-      {page === 'webhooks' && renderWebhookSection()}
-      {page === 'sync' && renderSyncSection()}
-      {page === 'staff' && renderStaffSection()}
+      {!onboardingComplete ? (
+        renderOnboardingWizard()
+      ) : (
+        <>
+          {page === 'setup' && renderOnboardingWizard()}
+          {page === 'connectors' && renderConnectorSections()}
+          {page === 'webhooks' && renderWebhookSection()}
+          {page === 'sync' && renderSyncSection()}
+          {page === 'staff' && renderStaffSection()}
+        </>
+      )}
     </s-page>
   );
 }
