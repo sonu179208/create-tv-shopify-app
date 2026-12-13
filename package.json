@@ -1,0 +1,17 @@
+{
+  "name": "create-tv-shopify-app",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI generator for @sonu179208/shopify-base apps (works on Windows, macOS, Linux)",
+  "type": "module",
+  "bin": {
+    "create-tv-shopify-app": "./bin/cli.js"
+  },
+  "files": [
+    "bin",
+    "templates",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

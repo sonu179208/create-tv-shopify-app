@@ -1,0 +1,99 @@
+:root {
+  --bg: #f4f6f9;
+  --surface: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --primary: #111827;
+  --accent: #059669;
+  --danger: #dc2626;
+  --warn: #d97706;
+  --info: #2563eb;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.layout { display: flex; min-height: 100vh; }
+.sidebar {
+  width: 240px;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.brand { font-size: 16px; font-weight: 700; padding: 6px 10px 14px; border-bottom: 1px solid #1e293b; margin-bottom: 8px; }
+.brand small { display: block; font-size: 11px; font-weight: 400; color: #94a3b8; margin-top: 2px; }
+.nav-btn {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 8px; border: none;
+  background: transparent; color: #cbd5e1; cursor: pointer;
+  font-size: 14px; text-align: left; width: 100%;
+}
+.nav-btn:hover { background: #1e293b; color: #fff; }
+.nav-btn.active { background: #2563eb; color: #fff; font-weight: 600; }
+.sidebar-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid #1e293b; font-size: 12px; color: #94a3b8; }
+
+.main { flex: 1; padding: 24px 28px; max-width: 1400px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.topbar h1 { margin: 0; font-size: 22px; }
+
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.card-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.card-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+.panel-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.panel-header h2 { margin: 0; font-size: 16px; }
+
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input, select {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+  font-size: 14px; background: #fff; color: var(--text);
+}
+button.btn {
+  padding: 8px 14px; border-radius: 6px; border: 1px solid transparent;
+  font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+button.btn-primary { background: #111827; color: #fff; }
+button.btn-primary:hover { background: #1f2937; }
+button.btn-secondary { background: #fff; border-color: var(--border); color: var(--text); }
+button.btn-secondary:hover { background: #f9fafb; }
+button.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+tr.clickable:hover { background: #f9fafb; cursor: pointer; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warn { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-info { background: #dbeafe; color: #1e40af; }
+.badge-neutral { background: #f3f4f6; color: #374151; }
+
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.login-box { width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 28px; }
+.login-box h1 { margin: 0 0 6px; font-size: 20px; }
+.login-box p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+.field input { width: 100%; }
+
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+  display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+}
+.modal {
+  background: #fff; border-radius: 12px; max-width: 760px; width: 100%;
+  max-height: 85vh; overflow: auto; padding: 22px;
+}
