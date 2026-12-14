@@ -1,13 +1,14 @@
 # `create-tv-shopify-app`
 
-Zero-dependency cross-platform CLI (**Windows, macOS, Linux**) to scaffold a unified TechVantra Shopify App powered by [`@sonu179208/shopify-base`](https://github.com/sonu179208/kaghati-sdk).
+Zero-dependency cross-platform CLI (**Windows, macOS, Linux**) to scaffold a unified Shopify App powered by **Kaghati SDK** ([`@sonu179208/shopify-base` / `kaghati-sdk`](https://github.com/sonu179208/kaghati-sdk)).
 
 Each scaffolded app includes:
-- Shopify OAuth + Automatic Token Exchange + Embedded App Home (`/`)
+- Shopify OAuth + Automatic Token Exchange + Expiring Offline Tokens (`expiring=1`) & `refresh_token` auto-rotation
+- **Sequential 4-Step Onboarding Wizard** after install (`Connectors` -> `Webhooks` -> `Initial Sync` -> `Staff Access`)
 - **Wondersoft ERP** & **Shiprocket** connectors (credentials + test connection)
 - Initial Webhooks (`orders`, `products`, `customers`) with enable/disable toggles & BullMQ processing
-- First-time / Historical Sync (`full`, `today`, `last_7_days`, `last_30_days`, `last_60_days`, `last_90_days`, `date_range`)
-- Staff User management & External Staff Operations Portal (`/portal`)
+- First-time / Historical Sync (`full`, `today`, `last_7_days`, `last_30_days`, `last_60_days`, `last_90_days`, `date_range`) + live **Sync Status** table
+- Dedicated **Staff Management** pages (`/staff` & `/portal/staff` with Create, Update, Delete) + External Staff Orders Portal (`/portal`)
 
 ---
 
@@ -83,6 +84,5 @@ cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 5. Run with PM2 (`node dist/server/server.js` on `127.0.0.1:3010`), configure Nginx reverse proxy + Certbot SSL, and set App URL + `/auth/callback` redirect URL in Shopify Partners Dashboard.
 6. Verify `curl https://your-domain.com/healthz`.
 
-Full step-by-step VPS deployment instructions (including PostgreSQL commands, Nginx config, PM2 `ecosystem.config.cjs`, SSL, and updates):
-- [`kaghati-sdk` Server Deployment Guide](https://github.com/sonu179208/kaghati-sdk#4-production-server-deployment-guide-ubuntu--debian-vps)
-- [`tv-base-app` Reference Deployment Guide](https://github.com/sonu179208/tv-base-app#readme)
+Full step-by-step VPS deployment instructions (including PostgreSQL commands, Nginx config, PM2 `ecosystem.config.cjs`, SSL, and SDK updates):
+- [`kaghati-sdk` Full Server Deployment Guide](https://github.com/sonu179208/kaghati-sdk#4-production-server-deployment-guide-ubuntu--debian-vps)
