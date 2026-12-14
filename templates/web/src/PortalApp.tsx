@@ -1,11 +1,27 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, LogOut, Pencil, Plus, RefreshCw, Search, ShoppingCart, Trash2, Users } from 'lucide-react';
+import { Eye, LogOut, Pencil, Plus, RefreshCw, Search, ShoppingCart, Store, Trash2, Users } from 'lucide-react';
 
-type PortalView = 'orders' | 'staff';
+type PortalView = 'orders' | 'stores' | 'staff';
 type StaffRole = 'super_admin' | 'ops_manager' | 'store_staff';
 
 function portalViewFromPath(pathname: string): PortalView {
-  return pathname.startsWith('/portal/staff') ? 'staff' : 'orders';
+  if (pathname.startsWith('/portal/stores')) return 'stores';
+  if (pathname.startsWith('/portal/staff')) return 'staff';
+  return 'orders';
+}
+
+interface PortalStore {
+  id: number;
+  shop_domain: string;
+  name: string;
+  code: string | null;
+  wondersoft_store_id: string | null;
+  location_id: string | null;
+  shiprocket_pickup_location: string | null;
+  address: string | null;
+  phone: string | null;
+  is_active: boolean;
+  created_at?: string;
 }
 
 interface StaffUser {
@@ -114,11 +130,36 @@ export default function App() {
   const [editPassword, setEditPassword] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
+  // Stores management state (Create, Update, Delete)
+  const [storesList, setStoresList] = useState<PortalStore[]>([]);
+  const [storesLoading, setStoresLoading] = useState(false);
+  const [storeMsg, setStoreMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const [storeName, setStoreName] = useState('');
+  const [storeShopDomain, setStoreShopDomain] = useState('');
+  const [storeCode, setStoreCode] = useState('');
+  const [wondersoftStoreId, setWondersoftStoreId] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [shiprocketPickup, setShiprocketPickup] = useState('');
+  const [storePhone, setStorePhone] = useState('');
+  const [storeAddress, setStoreAddress] = useState('');
+
+  const [editingStore, setEditingStore] = useState<PortalStore | null>(null);
+  const [editStoreName, setEditStoreName] = useState('');
+  const [editStoreShopDomain, setEditStoreShopDomain] = useState('');
+  const [editStoreCode, setEditStoreCode] = useState('');
+  const [editWondersoftStoreId, setEditWondersoftStoreId] = useState('');
+  const [editLocationId, setEditLocationId] = useState('');
+  const [editShiprocketPickup, setEditShiprocketPickup] = useState('');
+  const [editStorePhone, setEditStorePhone] = useState('');
+  const [editStoreAddress, setEditStoreAddress] = useState('');
+  const [editStoreActive, setEditStoreActive] = useState(true);
+  const [confirmDeleteStoreId, setConfirmDeleteStoreId] = useState<number | null>(null);
+
   const canManageStaff = Boolean(user && (user.role === 'super_admin' || user.role === 'ops_manager'));
 
   const switchView = useCallback((next: PortalView) => {
     setView(next);
-    const nextPath = next === 'staff' ? '/portal/staff' : '/portal';
+    const nextPath = next === 'staff' ? '/portal/staff' : next === 'stores' ? '/portal/stores' : '/portal';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -189,13 +230,115 @@ export default function App() {
     }
   }, [canManageStaff, user, selectedShop]);
 
+  const loadStores = useCallback(async () => {
+    if (!canManageStaff) return;
+    setStoresLoading(true);
+    try {
+      const qs = new URLSearchParams();
+      if (!user?.shop_domain && selectedShop) qs.set('shop_domain', selectedShop);
+      const res = await api<{ stores: PortalStore[] }>(`/api/portal/stores?${qs.toString()}`);
+      setStoresList(res.stores || []);
+    } catch (err) {
+      setStoreMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setStoresLoading(false);
+    }
+  }, [canManageStaff, user, selectedShop]);
+
   useEffect(() => {
     if (user && view === 'orders') {
       loadOrders();
+    } else if (user && view === 'stores' && canManageStaff) {
+      loadStores();
     } else if (user && view === 'staff' && canManageStaff) {
       loadStaff();
     }
-  }, [user, view, canManageStaff, loadOrders, loadStaff]);
+  }, [user, view, canManageStaff, loadOrders, loadStores, loadStaff]);
+
+  async function handleCreateStore(e: React.FormEvent) {
+    e.preventDefault();
+    setStoreMsg(null);
+    try {
+      await api('/api/portal/stores', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: storeName,
+          shop_domain: user?.shop_domain || storeShopDomain || selectedShop || shops[0]?.shop_domain || '',
+          code: storeCode || null,
+          wondersoft_store_id: wondersoftStoreId || null,
+          location_id: locationId || null,
+          shiprocket_pickup_location: shiprocketPickup || null,
+          phone: storePhone || null,
+          address: storeAddress || null,
+        }),
+      });
+      setStoreName('');
+      setStoreCode('');
+      setWondersoftStoreId('');
+      setLocationId('');
+      setShiprocketPickup('');
+      setStorePhone('');
+      setStoreAddress('');
+      setStoreMsg({ tone: 'ok', text: 'Store created successfully.' });
+      await loadStores();
+    } catch (err) {
+      setStoreMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  function startEditStore(st: PortalStore) {
+    setEditingStore(st);
+    setEditStoreName(st.name);
+    setEditStoreShopDomain(st.shop_domain || '');
+    setEditStoreCode(st.code || '');
+    setEditWondersoftStoreId(st.wondersoft_store_id || '');
+    setEditLocationId(st.location_id || '');
+    setEditShiprocketPickup(st.shiprocket_pickup_location || '');
+    setEditStorePhone(st.phone || '');
+    setEditStoreAddress(st.address || '');
+    setEditStoreActive(st.is_active !== false);
+    setConfirmDeleteStoreId(null);
+  }
+
+  async function handleUpdateStore(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingStore) return;
+    setStoreMsg(null);
+    try {
+      await api(`/api/portal/stores/${editingStore.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editStoreName,
+          shop_domain: user?.shop_domain || editStoreShopDomain,
+          code: editStoreCode || null,
+          wondersoft_store_id: editWondersoftStoreId || null,
+          location_id: editLocationId || null,
+          shiprocket_pickup_location: editShiprocketPickup || null,
+          phone: editStorePhone || null,
+          address: editStoreAddress || null,
+          is_active: editStoreActive,
+        }),
+      });
+      setEditingStore(null);
+      setStoreMsg({ tone: 'ok', text: 'Store updated successfully.' });
+      await loadStores();
+    } catch (err) {
+      setStoreMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
+
+  async function handleDeleteStore(id: number) {
+    setStoreMsg(null);
+    try {
+      await api(`/api/portal/stores/${id}`, { method: 'DELETE' });
+      setConfirmDeleteStoreId(null);
+      if (editingStore?.id === id) setEditingStore(null);
+      setStoreMsg({ tone: 'ok', text: 'Store deleted.' });
+      await loadStores();
+    } catch (err) {
+      setStoreMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
+    }
+  }
 
   async function handleCreateStaff(e: React.FormEvent) {
     e.preventDefault();
@@ -346,9 +489,14 @@ export default function App() {
         </button>
 
         {canManageStaff && (
-          <button className={`nav-btn ${view === 'staff' ? 'active' : ''}`} onClick={() => switchView('staff')}>
-            <Users size={16} /> Staff
-          </button>
+          <>
+            <button className={`nav-btn ${view === 'stores' ? 'active' : ''}`} onClick={() => switchView('stores')}>
+              <Store size={16} /> Stores
+            </button>
+            <button className={`nav-btn ${view === 'staff' ? 'active' : ''}`} onClick={() => switchView('staff')}>
+              <Users size={16} /> Staff
+            </button>
+          </>
         )}
 
         <div className="sidebar-footer">
@@ -362,7 +510,155 @@ export default function App() {
       </aside>
 
       <main className="main">
-        {view === 'staff' && canManageStaff ? (
+        {view === 'stores' && canManageStaff ? (
+          <>
+            <div className="topbar">
+              <h1>Stores & Locations ({storesList.length})</h1>
+              <div className="controls">
+                <button className="btn btn-secondary" onClick={loadStores} disabled={storesLoading}>
+                  <RefreshCw size={14} /> Refresh
+                </button>
+              </div>
+            </div>
+
+            {storeMsg && (
+              <div
+                className="panel"
+                style={{
+                  background: storeMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
+                  borderColor: storeMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
+                  color: storeMsg.tone === 'err' ? '#991b1b' : '#166534',
+                }}
+              >
+                {storeMsg.text}
+              </div>
+            )}
+
+            <div className="panel">
+              <div className="panel-header">
+                <h2>Create Store</h2>
+              </div>
+              <form className="controls" onSubmit={handleCreateStore}>
+                <input required placeholder="Store Name *" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
+                <input placeholder="Wondersoft Store ID" value={wondersoftStoreId} onChange={(e) => setWondersoftStoreId(e.target.value)} />
+                <input placeholder="Location ID" value={locationId} onChange={(e) => setLocationId(e.target.value)} />
+                <input placeholder="Store Code (optional)" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
+                <input placeholder="Shiprocket Pickup (optional)" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
+                <input placeholder="Phone (optional)" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
+                <input placeholder="Address (optional)" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
+                {!user.shop_domain && shops.length > 0 && (
+                  <select value={storeShopDomain || shops[0]?.shop_domain || ''} onChange={(e) => setStoreShopDomain(e.target.value)}>
+                    {shops.map((s) => (
+                      <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                    ))}
+                  </select>
+                )}
+                <button type="submit" className="btn btn-primary">
+                  <Plus size={14} /> Create Store
+                </button>
+              </form>
+            </div>
+
+            {editingStore && (
+              <div className="panel">
+                <div className="panel-header">
+                  <h2>Update Store: {editingStore.name}</h2>
+                  <button className="btn btn-secondary" onClick={() => setEditingStore(null)}>Cancel</button>
+                </div>
+                <form className="controls" onSubmit={handleUpdateStore}>
+                  <input required placeholder="Store Name *" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
+                  <input placeholder="Wondersoft Store ID" value={editWondersoftStoreId} onChange={(e) => setEditWondersoftStoreId(e.target.value)} />
+                  <input placeholder="Location ID" value={editLocationId} onChange={(e) => setEditLocationId(e.target.value)} />
+                  <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
+                  <input placeholder="Shiprocket Pickup" value={editShiprocketPickup} onChange={(e) => setEditShiprocketPickup(e.target.value)} />
+                  <input placeholder="Phone" value={editStorePhone} onChange={(e) => setEditStorePhone(e.target.value)} />
+                  <input placeholder="Address" value={editStoreAddress} onChange={(e) => setEditStoreAddress(e.target.value)} />
+                  {!user.shop_domain && shops.length > 0 && (
+                    <select value={editStoreShopDomain} onChange={(e) => setEditStoreShopDomain(e.target.value)}>
+                      <option value="">All / Unassigned</option>
+                      {shops.map((s) => (
+                        <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                      ))}
+                    </select>
+                  )}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+                    <input type="checkbox" checked={editStoreActive} onChange={(e) => setEditStoreActive(e.target.checked)} />
+                    Active
+                  </label>
+                  <button type="submit" className="btn btn-primary">Save Changes</button>
+                </form>
+              </div>
+            )}
+
+            <div className="panel">
+              {storesLoading ? (
+                <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading stores...</p>
+              ) : storesList.length === 0 ? (
+                <p style={{ color: 'var(--muted)', fontSize: 13 }}>No stores added yet. Create your first store above.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Store Name</th>
+                      <th>Wondersoft Store ID</th>
+                      <th>Location ID</th>
+                      <th>Code</th>
+                      <th>Shiprocket Pickup</th>
+                      <th>Shopify Store</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {storesList.map((st) => (
+                      <tr key={st.id}>
+                        <td>
+                          <strong>{st.name}</strong>
+                          {(st.phone || st.address) && (
+                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                              {[st.phone, st.address].filter(Boolean).join(' • ')}
+                            </div>
+                          )}
+                        </td>
+                        <td>{st.wondersoft_store_id || '—'}</td>
+                        <td>{st.location_id || '—'}</td>
+                        <td>{st.code || '—'}</td>
+                        <td>{st.shiprocket_pickup_location || '—'}</td>
+                        <td>{st.shop_domain || '—'}</td>
+                        <td>
+                          <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                            {st.is_active !== false ? 'Active' : 'Disabled'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="controls">
+                            <button className="btn btn-secondary" onClick={() => startEditStore(st)}>
+                              <Pencil size={13} /> Edit
+                            </button>
+                            {confirmDeleteStoreId === st.id ? (
+                              <>
+                                <button className="btn btn-primary" style={{ background: '#dc2626' }} onClick={() => handleDeleteStore(st.id)}>
+                                  Confirm Delete
+                                </button>
+                                <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
+                                <Trash2 size={13} /> Delete
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </>
+        ) : view === 'staff' && canManageStaff ? (
           <>
             <div className="topbar">
               <h1>Staff Management ({staffList.length})</h1>
