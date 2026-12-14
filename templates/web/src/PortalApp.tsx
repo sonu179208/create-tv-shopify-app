@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, LogOut, Pencil, Plus, RefreshCw, Search, ShoppingCart, Store, Trash2, Users } from 'lucide-react';
+import { Eye, LogOut, Menu, Pencil, Plus, RefreshCw, Search, ShoppingCart, Store, Trash2, Users, X } from 'lucide-react';
 
 type PortalView = 'orders' | 'stores' | 'staff';
 type StaffRole = 'super_admin' | 'ops_manager' | 'store_staff';
@@ -88,6 +88,7 @@ export default function App() {
   const [user, setUser] = useState<StaffUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [view, setView] = useState<PortalView>(() => portalViewFromPath(window.location.pathname));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shops, setShops] = useState<Shop[]>([]);
   const [selectedShop, setSelectedShop] = useState('');
 
@@ -159,6 +160,7 @@ export default function App() {
 
   const switchView = useCallback((next: PortalView) => {
     setView(next);
+    setMobileMenuOpen(false);
     const nextPath = next === 'staff' ? '/portal/staff' : next === 'stores' ? '/portal/stores' : '/portal';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
@@ -478,10 +480,40 @@ export default function App() {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <div className="brand">
-          TechVantra Base
-          <small>Staff Orders Portal</small>
+      <header className="mobile-header">
+        <div className="mobile-header-left">
+          <button
+            type="button"
+            className="menu-toggle-btn"
+            aria-label="Open navigation menu"
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <Menu size={20} />
+          </button>
+          <span className="mobile-brand-title">TechVantra Base</span>
+        </div>
+        <span className="mobile-view-pill">{view}</span>
+      </header>
+
+      <div
+        className={`sidebar-backdrop ${mobileMenuOpen ? 'open' : ''}`}
+        onClick={() => setMobileMenuOpen(false)}
+      />
+
+      <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
+        <div className="brand-row">
+          <div className="brand">
+            TechVantra Base
+            <small>Staff Orders Portal</small>
+          </div>
+          <button
+            type="button"
+            className="drawer-close-btn"
+            aria-label="Close navigation menu"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <button className={`nav-btn ${view === 'orders' ? 'active' : ''}`} onClick={() => switchView('orders')}>
@@ -503,7 +535,14 @@ export default function App() {
           <div style={{ fontWeight: 600, color: '#e2e8f0' }}>{user.name}</div>
           <div>{user.email}</div>
           <div style={{ marginTop: 2 }}>{user.role}</div>
-          <button className="nav-btn" style={{ marginTop: 10, paddingLeft: 0 }} onClick={handleLogout}>
+          <button
+            className="nav-btn"
+            style={{ marginTop: 10, paddingLeft: 0 }}
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+          >
             <LogOut size={15} /> Sign Out
           </button>
         </div>
@@ -538,24 +577,50 @@ export default function App() {
               <div className="panel-header">
                 <h2>Create Store</h2>
               </div>
-              <form className="controls" onSubmit={handleCreateStore}>
-                <input required placeholder="Store Name *" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
-                <input placeholder="Wondersoft Store ID" value={wondersoftStoreId} onChange={(e) => setWondersoftStoreId(e.target.value)} />
-                <input placeholder="Location ID" value={locationId} onChange={(e) => setLocationId(e.target.value)} />
-                <input placeholder="Store Code (optional)" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
-                <input placeholder="Shiprocket Pickup (optional)" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
-                <input placeholder="Phone (optional)" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
-                <input placeholder="Address (optional)" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
+              <form className="form-grid" onSubmit={handleCreateStore}>
+                <div className="form-field">
+                  <label>Store Name *</label>
+                  <input required placeholder="e.g. Mumbai Flagship" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Wondersoft Store ID</label>
+                  <input placeholder="e.g. WS-MUM-01" value={wondersoftStoreId} onChange={(e) => setWondersoftStoreId(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Location ID</label>
+                  <input placeholder="e.g. LOC-987654" value={locationId} onChange={(e) => setLocationId(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Store Code</label>
+                  <input placeholder="Optional code" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Shiprocket Pickup</label>
+                  <input placeholder="Pickup location name" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Phone</label>
+                  <input placeholder="Optional phone" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Address</label>
+                  <input placeholder="Optional address" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
+                </div>
                 {!user.shop_domain && shops.length > 0 && (
-                  <select value={storeShopDomain || shops[0]?.shop_domain || ''} onChange={(e) => setStoreShopDomain(e.target.value)}>
-                    {shops.map((s) => (
-                      <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                    ))}
-                  </select>
+                  <div className="form-field">
+                    <label>Shopify Store</label>
+                    <select value={storeShopDomain || shops[0]?.shop_domain || ''} onChange={(e) => setStoreShopDomain(e.target.value)}>
+                      {shops.map((s) => (
+                        <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                      ))}
+                    </select>
+                  </div>
                 )}
-                <button type="submit" className="btn btn-primary">
-                  <Plus size={14} /> Create Store
-                </button>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary">
+                    <Plus size={14} /> Create Store
+                  </button>
+                </div>
               </form>
             </div>
 
@@ -565,27 +630,57 @@ export default function App() {
                   <h2>Update Store: {editingStore.name}</h2>
                   <button className="btn btn-secondary" onClick={() => setEditingStore(null)}>Cancel</button>
                 </div>
-                <form className="controls" onSubmit={handleUpdateStore}>
-                  <input required placeholder="Store Name *" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
-                  <input placeholder="Wondersoft Store ID" value={editWondersoftStoreId} onChange={(e) => setEditWondersoftStoreId(e.target.value)} />
-                  <input placeholder="Location ID" value={editLocationId} onChange={(e) => setEditLocationId(e.target.value)} />
-                  <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
-                  <input placeholder="Shiprocket Pickup" value={editShiprocketPickup} onChange={(e) => setEditShiprocketPickup(e.target.value)} />
-                  <input placeholder="Phone" value={editStorePhone} onChange={(e) => setEditStorePhone(e.target.value)} />
-                  <input placeholder="Address" value={editStoreAddress} onChange={(e) => setEditStoreAddress(e.target.value)} />
+                <form className="form-grid" onSubmit={handleUpdateStore}>
+                  <div className="form-field">
+                    <label>Store Name *</label>
+                    <input required placeholder="Store Name *" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Wondersoft Store ID</label>
+                    <input placeholder="Wondersoft Store ID" value={editWondersoftStoreId} onChange={(e) => setEditWondersoftStoreId(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Location ID</label>
+                    <input placeholder="Location ID" value={editLocationId} onChange={(e) => setEditLocationId(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Store Code</label>
+                    <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Shiprocket Pickup</label>
+                    <input placeholder="Shiprocket Pickup" value={editShiprocketPickup} onChange={(e) => setEditShiprocketPickup(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Phone</label>
+                    <input placeholder="Phone" value={editStorePhone} onChange={(e) => setEditStorePhone(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Address</label>
+                    <input placeholder="Address" value={editStoreAddress} onChange={(e) => setEditStoreAddress(e.target.value)} />
+                  </div>
                   {!user.shop_domain && shops.length > 0 && (
-                    <select value={editStoreShopDomain} onChange={(e) => setEditStoreShopDomain(e.target.value)}>
-                      <option value="">All / Unassigned</option>
-                      {shops.map((s) => (
-                        <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                      ))}
-                    </select>
+                    <div className="form-field">
+                      <label>Shopify Store</label>
+                      <select value={editStoreShopDomain} onChange={(e) => setEditStoreShopDomain(e.target.value)}>
+                        <option value="">All / Unassigned</option>
+                        {shops.map((s) => (
+                          <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                        ))}
+                      </select>
+                    </div>
                   )}
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                    <input type="checkbox" checked={editStoreActive} onChange={(e) => setEditStoreActive(e.target.checked)} />
-                    Active
-                  </label>
-                  <button type="submit" className="btn btn-primary">Save Changes</button>
+                  <div className="form-field">
+                    <label>Status</label>
+                    <label className="checkbox-field">
+                      <input type="checkbox" checked={editStoreActive} onChange={(e) => setEditStoreActive(e.target.checked)} />
+                      Active
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn-primary">Save Changes</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setEditingStore(null)}>Cancel</button>
+                  </div>
                 </form>
               </div>
             )}
@@ -596,65 +691,128 @@ export default function App() {
               ) : storesList.length === 0 ? (
                 <p style={{ color: 'var(--muted)', fontSize: 13 }}>No stores added yet. Create your first store above.</p>
               ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Store Name</th>
-                      <th>Wondersoft Store ID</th>
-                      <th>Location ID</th>
-                      <th>Code</th>
-                      <th>Shiprocket Pickup</th>
-                      <th>Shopify Store</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <>
+                  <div className="desktop-table table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Store Name</th>
+                          <th>Wondersoft Store ID</th>
+                          <th>Location ID</th>
+                          <th>Code</th>
+                          <th>Shiprocket Pickup</th>
+                          <th>Shopify Store</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {storesList.map((st) => (
+                          <tr key={st.id}>
+                            <td>
+                              <strong>{st.name}</strong>
+                              {(st.phone || st.address) && (
+                                <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                                  {[st.phone, st.address].filter(Boolean).join(' • ')}
+                                </div>
+                              )}
+                            </td>
+                            <td>{st.wondersoft_store_id || '—'}</td>
+                            <td>{st.location_id || '—'}</td>
+                            <td>{st.code || '—'}</td>
+                            <td>{st.shiprocket_pickup_location || '—'}</td>
+                            <td>{st.shop_domain || '—'}</td>
+                            <td>
+                              <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                                {st.is_active !== false ? 'Active' : 'Disabled'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="controls">
+                                <button className="btn btn-secondary" onClick={() => startEditStore(st)}>
+                                  <Pencil size={13} /> Edit
+                                </button>
+                                {confirmDeleteStoreId === st.id ? (
+                                  <>
+                                    <button className="btn btn-danger" onClick={() => handleDeleteStore(st.id)}>
+                                      Confirm Delete
+                                    </button>
+                                    <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
+                                      Cancel
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
+                                    <Trash2 size={13} /> Delete
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="mobile-cards">
                     {storesList.map((st) => (
-                      <tr key={st.id}>
-                        <td>
-                          <strong>{st.name}</strong>
-                          {(st.phone || st.address) && (
-                            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                              {[st.phone, st.address].filter(Boolean).join(' • ')}
-                            </div>
-                          )}
-                        </td>
-                        <td>{st.wondersoft_store_id || '—'}</td>
-                        <td>{st.location_id || '—'}</td>
-                        <td>{st.code || '—'}</td>
-                        <td>{st.shiprocket_pickup_location || '—'}</td>
-                        <td>{st.shop_domain || '—'}</td>
-                        <td>
+                      <div key={st.id} className="mobile-card">
+                        <div className="mobile-card-head">
+                          <div>
+                            <div className="mobile-card-title">{st.name}</div>
+                            {(st.phone || st.address) && (
+                              <div className="mobile-card-sub">{[st.phone, st.address].filter(Boolean).join(' • ')}</div>
+                            )}
+                          </div>
                           <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
                             {st.is_active !== false ? 'Active' : 'Disabled'}
                           </span>
-                        </td>
-                        <td>
-                          <div className="controls">
-                            <button className="btn btn-secondary" onClick={() => startEditStore(st)}>
-                              <Pencil size={13} /> Edit
-                            </button>
-                            {confirmDeleteStoreId === st.id ? (
-                              <>
-                                <button className="btn btn-primary" style={{ background: '#dc2626' }} onClick={() => handleDeleteStore(st.id)}>
-                                  Confirm Delete
-                                </button>
-                                <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
-                                  Cancel
-                                </button>
-                              </>
-                            ) : (
-                              <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
-                                <Trash2 size={13} /> Delete
-                              </button>
-                            )}
+                        </div>
+                        <div className="mobile-kv-grid">
+                          <div>
+                            <div className="mobile-kv-label">Wondersoft Store ID</div>
+                            <div className="mobile-kv-val">{st.wondersoft_store_id || '—'}</div>
                           </div>
-                        </td>
-                      </tr>
+                          <div>
+                            <div className="mobile-kv-label">Location ID</div>
+                            <div className="mobile-kv-val">{st.location_id || '—'}</div>
+                          </div>
+                          <div>
+                            <div className="mobile-kv-label">Code</div>
+                            <div className="mobile-kv-val">{st.code || '—'}</div>
+                          </div>
+                          <div>
+                            <div className="mobile-kv-label">Shiprocket Pickup</div>
+                            <div className="mobile-kv-val">{st.shiprocket_pickup_location || '—'}</div>
+                          </div>
+                          <div>
+                            <div className="mobile-kv-label">Shopify Store</div>
+                            <div className="mobile-kv-val">{st.shop_domain || '—'}</div>
+                          </div>
+                        </div>
+                        <div className="mobile-card-actions">
+                          <button className="btn btn-secondary" onClick={() => startEditStore(st)}>
+                            <Pencil size={13} /> Edit
+                          </button>
+                          {confirmDeleteStoreId === st.id ? (
+                            <>
+                              <button className="btn btn-danger" onClick={() => handleDeleteStore(st.id)}>
+                                Confirm Delete
+                              </button>
+                              <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
+                              <Trash2 size={13} /> Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </>
               )}
             </div>
           </>
@@ -686,26 +844,43 @@ export default function App() {
               <div className="panel-header">
                 <h2>Create Staff User</h2>
               </div>
-              <form className="controls" onSubmit={handleCreateStaff}>
-                <input required placeholder="Full Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-                <input required type="email" placeholder="Email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-                <input required minLength={6} type="password" placeholder="Password (min 6)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-                <select value={newRole} onChange={(e) => setNewRole(e.target.value as StaffRole)}>
-                  <option value="ops_manager">Ops Manager</option>
-                  <option value="store_staff">Store Staff</option>
-                  <option value="super_admin">Super Admin</option>
-                </select>
-                {!user.shop_domain && shops.length > 0 && (
-                  <select value={newShopDomain} onChange={(e) => setNewShopDomain(e.target.value)}>
-                    <option value="">All Stores (Global)</option>
-                    {shops.map((s) => (
-                      <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                    ))}
+              <form className="form-grid" onSubmit={handleCreateStaff}>
+                <div className="form-field">
+                  <label>Full Name *</label>
+                  <input required placeholder="Full Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Email *</label>
+                  <input required type="email" placeholder="Email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Password *</label>
+                  <input required minLength={6} type="password" placeholder="Password (min 6)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                </div>
+                <div className="form-field">
+                  <label>Role</label>
+                  <select value={newRole} onChange={(e) => setNewRole(e.target.value as StaffRole)}>
+                    <option value="ops_manager">Ops Manager</option>
+                    <option value="store_staff">Store Staff</option>
+                    <option value="super_admin">Super Admin</option>
                   </select>
+                </div>
+                {!user.shop_domain && shops.length > 0 && (
+                  <div className="form-field">
+                    <label>Store Scope</label>
+                    <select value={newShopDomain} onChange={(e) => setNewShopDomain(e.target.value)}>
+                      <option value="">All Stores (Global)</option>
+                      {shops.map((s) => (
+                        <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                      ))}
+                    </select>
+                  </div>
                 )}
-                <button type="submit" className="btn btn-primary">
-                  <Plus size={14} /> Create Staff
-                </button>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn-primary">
+                    <Plus size={14} /> Create Staff
+                  </button>
+                </div>
               </form>
             </div>
 
@@ -715,20 +890,38 @@ export default function App() {
                   <h2>Update Staff User: {editingStaff.name}</h2>
                   <button className="btn btn-secondary" onClick={() => setEditingStaff(null)}>Cancel</button>
                 </div>
-                <form className="controls" onSubmit={handleUpdateStaff}>
-                  <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
-                  <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
-                  <select value={editRole} onChange={(e) => setEditRole(e.target.value as StaffRole)}>
-                    <option value="ops_manager">Ops Manager</option>
-                    <option value="store_staff">Store Staff</option>
-                    <option value="super_admin">Super Admin</option>
-                  </select>
-                  <input type="password" minLength={6} placeholder="New Password (optional)" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
-                    <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
-                    Active
-                  </label>
-                  <button type="submit" className="btn btn-primary">Save Changes</button>
+                <form className="form-grid" onSubmit={handleUpdateStaff}>
+                  <div className="form-field">
+                    <label>Name *</label>
+                    <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Email *</label>
+                    <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Role</label>
+                    <select value={editRole} onChange={(e) => setEditRole(e.target.value as StaffRole)}>
+                      <option value="ops_manager">Ops Manager</option>
+                      <option value="store_staff">Store Staff</option>
+                      <option value="super_admin">Super Admin</option>
+                    </select>
+                  </div>
+                  <div className="form-field">
+                    <label>New Password</label>
+                    <input type="password" minLength={6} placeholder="Optional (min 6)" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Status</label>
+                    <label className="checkbox-field">
+                      <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
+                      Active
+                    </label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn-primary">Save Changes</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => setEditingStaff(null)}>Cancel</button>
+                  </div>
                 </form>
               </div>
             )}
@@ -739,56 +932,107 @@ export default function App() {
               ) : staffList.length === 0 ? (
                 <p style={{ color: 'var(--muted)', fontSize: 13 }}>No staff users found.</p>
               ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Email</th>
-                      <th>Store</th>
-                      <th>Role</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <>
+                  <div className="desktop-table table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Name</th>
+                          <th>Email</th>
+                          <th>Store</th>
+                          <th>Role</th>
+                          <th>Status</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {staffList.map((s) => (
+                          <tr key={s.id}>
+                            <td><strong>{s.name}</strong></td>
+                            <td>{s.email}</td>
+                            <td>{s.shop_domain || 'All Stores'}</td>
+                            <td>{s.role}</td>
+                            <td>
+                              <span className={`badge ${s.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                                {s.is_active !== false ? 'Active' : 'Disabled'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="controls">
+                                <button className="btn btn-secondary" onClick={() => startEdit(s)}>
+                                  <Pencil size={13} /> Edit
+                                </button>
+                                {s.id !== user.id && (
+                                  confirmDeleteId === s.id ? (
+                                    <>
+                                      <button className="btn btn-danger" onClick={() => handleDeleteStaff(s.id)}>
+                                        Confirm Delete
+                                      </button>
+                                      <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                                        Cancel
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
+                                      <Trash2 size={13} /> Delete
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="mobile-cards">
                     {staffList.map((s) => (
-                      <tr key={s.id}>
-                        <td><strong>{s.name}</strong></td>
-                        <td>{s.email}</td>
-                        <td>{s.shop_domain || 'All Stores'}</td>
-                        <td>{s.role}</td>
-                        <td>
+                      <div key={s.id} className="mobile-card">
+                        <div className="mobile-card-head">
+                          <div>
+                            <div className="mobile-card-title">{s.name}</div>
+                            <div className="mobile-card-sub">{s.email}</div>
+                          </div>
                           <span className={`badge ${s.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
                             {s.is_active !== false ? 'Active' : 'Disabled'}
                           </span>
-                        </td>
-                        <td>
-                          <div className="controls">
-                            <button className="btn btn-secondary" onClick={() => startEdit(s)}>
-                              <Pencil size={13} /> Edit
-                            </button>
-                            {s.id !== user.id && (
-                              confirmDeleteId === s.id ? (
-                                <>
-                                  <button className="btn btn-primary" style={{ background: '#dc2626' }} onClick={() => handleDeleteStaff(s.id)}>
-                                    Confirm Delete
-                                  </button>
-                                  <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
-                                    Cancel
-                                  </button>
-                                </>
-                              ) : (
-                                <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
-                                  <Trash2 size={13} /> Delete
-                                </button>
-                              )
-                            )}
+                        </div>
+                        <div className="mobile-kv-grid">
+                          <div>
+                            <div className="mobile-kv-label">Role</div>
+                            <div className="mobile-kv-val">{s.role}</div>
                           </div>
-                        </td>
-                      </tr>
+                          <div>
+                            <div className="mobile-kv-label">Store</div>
+                            <div className="mobile-kv-val">{s.shop_domain || 'All Stores'}</div>
+                          </div>
+                        </div>
+                        <div className="mobile-card-actions">
+                          <button className="btn btn-secondary" onClick={() => startEdit(s)}>
+                            <Pencil size={13} /> Edit
+                          </button>
+                          {s.id !== user.id && (
+                            confirmDeleteId === s.id ? (
+                              <>
+                                <button className="btn btn-danger" onClick={() => handleDeleteStaff(s.id)}>
+                                  Confirm Delete
+                                </button>
+                                <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                                  Cancel
+                                </button>
+                              </>
+                            ) : (
+                              <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
+                                <Trash2 size={13} /> Delete
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
+                  </div>
+                </>
               )}
             </div>
           </>
@@ -828,7 +1072,7 @@ export default function App() {
 
         <div className="panel">
           <div className="panel-header">
-            <div className="controls">
+            <div className="controls filter-controls">
               <input
                 placeholder="Search order #, email, phone..."
                 value={search}
@@ -874,30 +1118,81 @@ export default function App() {
               No orders found in database yet. Sync orders from the Shopify App to view them here.
             </p>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Order</th>
-                  <th>Date</th>
-                  <th>Customer</th>
-                  <th>Items</th>
-                  <th>Payment</th>
-                  <th>Fulfillment</th>
-                  <th>Total</th>
-                  <th>View</th>
-                </tr>
-              </thead>
-              <tbody>
+            <>
+              <div className="desktop-table table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Order</th>
+                      <th>Date</th>
+                      <th>Customer</th>
+                      <th>Items</th>
+                      <th>Payment</th>
+                      <th>Fulfillment</th>
+                      <th>Total</th>
+                      <th>View</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orders.map((o) => (
+                      <tr key={o.id} className="clickable" onClick={() => openOrder(o.id)}>
+                        <td><strong>{o.name}</strong></td>
+                        <td>{o.shopify_created_at ? new Date(o.shopify_created_at).toLocaleString() : '—'}</td>
+                        <td>{o.email || o.phone || '—'}</td>
+                        <td>{String(o.items_count)}</td>
+                        <td><StatusBadge value={o.financial_status} /></td>
+                        <td><StatusBadge value={o.fulfillment_status} /></td>
+                        <td>{o.currency} {o.total_price}</td>
+                        <td>
+                          <button
+                            className="btn btn-secondary"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openOrder(o.id);
+                            }}
+                          >
+                            <Eye size={14} /> View
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="mobile-cards">
                 {orders.map((o) => (
-                  <tr key={o.id} className="clickable" onClick={() => openOrder(o.id)}>
-                    <td><strong>{o.name}</strong></td>
-                    <td>{o.shopify_created_at ? new Date(o.shopify_created_at).toLocaleString() : '—'}</td>
-                    <td>{o.email || o.phone || '—'}</td>
-                    <td>{String(o.items_count)}</td>
-                    <td><StatusBadge value={o.financial_status} /></td>
-                    <td><StatusBadge value={o.fulfillment_status} /></td>
-                    <td>{o.currency} {o.total_price}</td>
-                    <td>
+                  <div key={o.id} className="mobile-card clickable" onClick={() => openOrder(o.id)}>
+                    <div className="mobile-card-head">
+                      <div>
+                        <div className="mobile-card-title">{o.name}</div>
+                        <div className="mobile-card-sub">
+                          {o.shopify_created_at ? new Date(o.shopify_created_at).toLocaleString() : '—'}
+                        </div>
+                      </div>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>
+                        {o.currency} {o.total_price}
+                      </div>
+                    </div>
+                    <div className="mobile-kv-grid">
+                      <div>
+                        <div className="mobile-kv-label">Customer</div>
+                        <div className="mobile-kv-val">{o.email || o.phone || '—'}</div>
+                      </div>
+                      <div>
+                        <div className="mobile-kv-label">Items</div>
+                        <div className="mobile-kv-val">{String(o.items_count)}</div>
+                      </div>
+                      <div>
+                        <div className="mobile-kv-label">Payment</div>
+                        <div className="mobile-kv-val"><StatusBadge value={o.financial_status} /></div>
+                      </div>
+                      <div>
+                        <div className="mobile-kv-label">Fulfillment</div>
+                        <div className="mobile-kv-val"><StatusBadge value={o.fulfillment_status} /></div>
+                      </div>
+                    </div>
+                    <div className="mobile-card-actions">
                       <button
                         className="btn btn-secondary"
                         onClick={(e) => {
@@ -905,17 +1200,17 @@ export default function App() {
                           openOrder(o.id);
                         }}
                       >
-                        <Eye size={14} /> View
+                        <Eye size={14} /> View Order
                       </button>
-                    </td>
-                  </tr>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </>
           )}
 
           {total > pageSize && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+            <div className="pagination-bar">
               <span style={{ fontSize: 13, color: 'var(--muted)' }}>
                 Page {page + 1} of {totalPages}
               </span>
@@ -943,28 +1238,30 @@ export default function App() {
                 {String(orderDetail.order.financial_status || '—')} • Fulfillment:{' '}
                 {String(orderDetail.order.fulfillment_status || '—')}
               </p>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>SKU</th>
-                    <th>Qty</th>
-                    <th>Price</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orderDetail.lineItems.map((li) => (
-                    <tr key={String(li.id)}>
-                      <td>
-                        {String(li.title)} {li.variant_title ? `(${String(li.variant_title)})` : ''}
-                      </td>
-                      <td>{String(li.sku || '—')}</td>
-                      <td>{String(li.quantity)}</td>
-                      <td>{String(li.price)}</td>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>SKU</th>
+                      <th>Qty</th>
+                      <th>Price</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {orderDetail.lineItems.map((li) => (
+                      <tr key={String(li.id)}>
+                        <td>
+                          {String(li.title)} {li.variant_title ? `(${String(li.variant_title)})` : ''}
+                        </td>
+                        <td>{String(li.sku || '—')}</td>
+                        <td>{String(li.quantity)}</td>
+                        <td>{String(li.price)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
