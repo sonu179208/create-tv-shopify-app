@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Eye,
   LogOut,
   Menu,
@@ -59,6 +61,19 @@ function pathFromRoute(route: PortalRoute): string {
   }
   if (route.mode === 'detail') return `/portal/orders/${route.id}`;
   return '/portal';
+}
+
+function getInitials(name?: string | null): string {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function formatRoleLabel(role: StaffRole): string {
+  if (role === 'super_admin') return 'Super Admin';
+  if (role === 'ops_manager') return 'Ops Manager';
+  return 'Store Staff';
 }
 
 interface PortalStore {
@@ -135,6 +150,30 @@ function StatusBadge({ value }: { value: string | null | undefined }) {
   return <span className={`badge ${cls}`}>{value || '—'}</span>;
 }
 
+function AlertBanner({
+  tone,
+  text,
+  onDismiss,
+}: {
+  tone: 'ok' | 'err';
+  text: string;
+  onDismiss?: () => void;
+}) {
+  return (
+    <div className={`alert-banner ${tone === 'err' ? 'alert-error' : 'alert-success'}`}>
+      <div className="alert-banner-left">
+        {tone === 'err' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+        <span>{text}</span>
+      </div>
+      {onDismiss && (
+        <button type="button" className="alert-dismiss" aria-label="Dismiss message" onClick={onDismiss}>
+          <X size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<StaffUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -169,6 +208,8 @@ export default function App() {
 
   // Staff management state (List + dedicated Create & Edit pages)
   const [staffList, setStaffList] = useState<StaffUser[]>([]);
+  const [staffSearch, setStaffSearch] = useState('');
+  const [staffRoleFilter, setStaffRoleFilter] = useState('');
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffMsg, setStaffMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [staffSaving, setStaffSaving] = useState(false);
@@ -188,6 +229,7 @@ export default function App() {
 
   // Stores management state (List + dedicated Create & Edit pages)
   const [storesList, setStoresList] = useState<PortalStore[]>([]);
+  const [storeSearch, setStoreSearch] = useState('');
   const [storesLoading, setStoresLoading] = useState(false);
   const [storeMsg, setStoreMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [storeSaving, setStoreSaving] = useState(false);
@@ -215,6 +257,27 @@ export default function App() {
 
   const canManageStaff = Boolean(user && (user.role === 'super_admin' || user.role === 'ops_manager'));
   const activeModule: PortalModule = route.module;
+
+  const filteredStores = useMemo(() => {
+    const q = storeSearch.trim().toLowerCase();
+    if (!q) return storesList;
+    return storesList.filter((st) =>
+      [st.name, st.wondersoft_store_id, st.location_id, st.code, st.shiprocket_pickup_location, st.shop_domain]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q)),
+    );
+  }, [storesList, storeSearch]);
+
+  const filteredStaff = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    return staffList.filter((s) => {
+      if (staffRoleFilter && s.role !== staffRoleFilter) return false;
+      if (!q) return true;
+      return [s.name, s.email, s.shop_domain, s.role]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [staffList, staffSearch, staffRoleFilter]);
 
   const navigate = useCallback((next: PortalRoute, clearFlash = false) => {
     setRoute(next);
@@ -615,20 +678,27 @@ export default function App() {
   }
 
   if (!authChecked) {
-    return <div className="login-wrap">Loading Staff Portal...</div>;
+    return (
+      <div className="login-wrap">
+        <div style={{ color: 'var(--muted)', fontSize: 14, fontWeight: 500 }}>Loading Staff Portal...</div>
+      </div>
+    );
   }
 
   if (!user) {
     return (
       <div className="login-wrap">
         <form className="login-box" onSubmit={handleLogin}>
-          <h1>TechVantra Orders Portal</h1>
-          <p>Sign in with your Staff account created in the Shopify App.</p>
-          {loginError && (
-            <div style={{ background: '#fee2e2', color: '#991b1b', padding: '8px 12px', borderRadius: 6, marginBottom: 12, fontSize: 13 }}>
-              {loginError}
+          <div className="login-brand">
+            <span className="brand-mark">TV</span>
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 16 }}>TechVantra Base</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)' }}>Staff Operations Portal</div>
             </div>
-          )}
+          </div>
+          <h1>Sign in to your account</h1>
+          <p>Use the staff credentials configured in your Shopify App.</p>
+          {loginError && <AlertBanner tone="err" text={loginError} />}
           <div className="field">
             <label>Staff Email</label>
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="staff@company.com" />
@@ -637,7 +707,7 @@ export default function App() {
             <label>Password</label>
             <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
           </div>
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center' }} disabled={loginLoading}>
+          <button type="submit" className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', marginTop: 4 }} disabled={loginLoading}>
             {loginLoading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
@@ -671,9 +741,12 @@ export default function App() {
 
       <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
         <div className="brand-row">
-          <div className="brand">
-            TechVantra Base
-            <small>Staff Orders Portal</small>
+          <div className="brand-lockup">
+            <span className="brand-mark">TV</span>
+            <div className="brand">
+              TechVantra Base
+              <small>Staff Orders Portal</small>
+            </div>
           </div>
           <button
             type="button"
@@ -684,6 +757,8 @@ export default function App() {
             <X size={18} />
           </button>
         </div>
+
+        <div className="nav-section-label">Workspace</div>
 
         <button
           className={`nav-btn ${activeModule === 'orders' ? 'active' : ''}`}
@@ -710,12 +785,16 @@ export default function App() {
         )}
 
         <div className="sidebar-footer">
-          <div style={{ fontWeight: 600, color: '#e2e8f0' }}>{user.name}</div>
-          <div>{user.email}</div>
-          <div style={{ marginTop: 2 }}>{user.role}</div>
+          <div className="user-pill">
+            <span className="avatar-circle">{getInitials(user.name)}</span>
+            <div className="user-meta">
+              <div className="user-meta-name">{user.name}</div>
+              <div className="user-meta-sub">{user.email}</div>
+              <div className="user-meta-sub">{formatRoleLabel(user.role)}</div>
+            </div>
+          </div>
           <button
             className="nav-btn"
-            style={{ marginTop: 10, paddingLeft: 0 }}
             onClick={() => {
               setMobileMenuOpen(false);
               handleLogout();
@@ -729,58 +808,57 @@ export default function App() {
       <main className="main">
         {route.module === 'stores' && canManageStaff ? (
           route.mode === 'create' ? (
-            <>
+            <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
                   <button className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
                     <ArrowLeft size={14} /> Back to Stores
                   </button>
-                  <h1>Create Store</h1>
+                  <div className="page-title-block">
+                    <h1>Create Store</h1>
+                    <p className="page-subtitle">Configure a retail store with Wondersoft Store ID, Location ID, and pickup mapping.</p>
+                  </div>
                 </div>
               </div>
 
-              {storeMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: storeMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: storeMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: storeMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {storeMsg.text}
-                </div>
-              )}
+              {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
               <div className="panel">
+                <div className="panel-header">
+                  <h2>Store & Mapping Details</h2>
+                </div>
                 <form className="form-grid" onSubmit={handleCreateStore}>
                   <div className="form-field">
-                    <label>Store Name *</label>
-                    <input required placeholder="e.g. Mumbai Flagship" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
+                    <label>
+                      Store Name <span className="req-star">*</span>
+                    </label>
+                    <input required placeholder="e.g. Mumbai Flagship Store" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
+                  </div>
+                  <div className="form-field">
+                    <label>Store Code</label>
+                    <input placeholder="e.g. MUM-01" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
                   </div>
                   <div className="form-field">
                     <label>Wondersoft Store ID</label>
                     <input placeholder="e.g. WS-MUM-01" value={wondersoftStoreId} onChange={(e) => setWondersoftStoreId(e.target.value)} />
+                    <span className="field-hint">POS store identifier configured in Wondersoft.</span>
                   </div>
                   <div className="form-field">
                     <label>Location ID</label>
                     <input placeholder="e.g. LOC-987654" value={locationId} onChange={(e) => setLocationId(e.target.value)} />
+                    <span className="field-hint">Shopify / POS location ID for inventory routing.</span>
                   </div>
                   <div className="form-field">
-                    <label>Store Code</label>
-                    <input placeholder="Optional code" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>Shiprocket Pickup</label>
-                    <input placeholder="Pickup location name" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
+                    <label>Shiprocket Pickup Location</label>
+                    <input placeholder="Exact Shiprocket pickup warehouse name" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
                   </div>
                   <div className="form-field">
                     <label>Phone</label>
-                    <input placeholder="Optional phone" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
+                    <input placeholder="+91 98765 43210" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
                   </div>
-                  <div className="form-field">
+                  <div className="form-field full-span">
                     <label>Address</label>
-                    <input placeholder="Optional address" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
+                    <input placeholder="Street, area, city, pincode" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
                   </div>
                   {!user.shop_domain && shops.length > 0 && (
                     <div className="form-field">
@@ -802,41 +880,39 @@ export default function App() {
                   </div>
                 </form>
               </div>
-            </>
+            </div>
           ) : route.mode === 'edit' ? (
-            <>
+            <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
                   <button className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
                     <ArrowLeft size={14} /> Back to Stores
                   </button>
-                  <h1>Update Store {editingStore ? `: ${editingStore.name}` : `#${route.id}`}</h1>
+                  <div className="page-title-block">
+                    <h1>Update Store {editingStore ? `— ${editingStore.name}` : `#${route.id}`}</h1>
+                    <p className="page-subtitle">Edit Wondersoft Store ID, Location ID, Shiprocket pickup, and store status.</p>
+                  </div>
                 </div>
               </div>
 
-              {storeMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: storeMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: storeMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: storeMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {storeMsg.text}
-                </div>
-              )}
+              {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
               <div className="panel">
                 {storeEditLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading store details...</p>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading store details...</p>
                 ) : !editingStore ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Store not found.</p>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Store not found.</p>
                 ) : (
                   <form className="form-grid" onSubmit={handleUpdateStore}>
                     <div className="form-field">
-                      <label>Store Name *</label>
-                      <input required placeholder="Store Name *" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
+                      <label>
+                        Store Name <span className="req-star">*</span>
+                      </label>
+                      <input required placeholder="Store Name" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
+                    </div>
+                    <div className="form-field">
+                      <label>Store Code</label>
+                      <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
                     </div>
                     <div className="form-field">
                       <label>Wondersoft Store ID</label>
@@ -847,18 +923,14 @@ export default function App() {
                       <input placeholder="Location ID" value={editLocationId} onChange={(e) => setEditLocationId(e.target.value)} />
                     </div>
                     <div className="form-field">
-                      <label>Store Code</label>
-                      <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Shiprocket Pickup</label>
+                      <label>Shiprocket Pickup Location</label>
                       <input placeholder="Shiprocket Pickup" value={editShiprocketPickup} onChange={(e) => setEditShiprocketPickup(e.target.value)} />
                     </div>
                     <div className="form-field">
                       <label>Phone</label>
                       <input placeholder="Phone" value={editStorePhone} onChange={(e) => setEditStorePhone(e.target.value)} />
                     </div>
-                    <div className="form-field">
+                    <div className="form-field full-span">
                       <label>Address</label>
                       <input placeholder="Address" value={editStoreAddress} onChange={(e) => setEditStoreAddress(e.target.value)} />
                     </div>
@@ -874,10 +946,10 @@ export default function App() {
                       </div>
                     )}
                     <div className="form-field">
-                      <label>Status</label>
+                      <label>Store Status</label>
                       <label className="checkbox-field">
                         <input type="checkbox" checked={editStoreActive} onChange={(e) => setEditStoreActive(e.target.checked)} />
-                        Active
+                        Active store
                       </label>
                     </div>
                     <div className="form-actions">
@@ -891,14 +963,20 @@ export default function App() {
                   </form>
                 )}
               </div>
-            </>
+            </div>
           ) : (
             <>
               <div className="topbar">
-                <h1>Stores & Locations ({storesList.length})</h1>
+                <div className="page-title-block">
+                  <div className="page-title-row">
+                    <h1>Stores & Locations</h1>
+                    <span className="count-pill">{storesList.length}</span>
+                  </div>
+                  <p className="page-subtitle">Manage retail outlets, Wondersoft Store IDs, Location IDs, and Shiprocket pickup points.</p>
+                </div>
                 <div className="controls">
                   <button className="btn btn-primary" onClick={openCreateStorePage}>
-                    <Plus size={14} /> Create Store
+                    <Plus size={15} /> Create Store
                   </button>
                   <button className="btn btn-secondary" onClick={loadStores} disabled={storesLoading}>
                     <RefreshCw size={14} /> Refresh
@@ -906,28 +984,46 @@ export default function App() {
                 </div>
               </div>
 
-              {storeMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: storeMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: storeMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: storeMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {storeMsg.text}
-                </div>
-              )}
+              {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
-              <div className="panel">
+              <div className="panel table-panel">
+                {storesList.length > 0 && (
+                  <div className="panel-toolbar">
+                    <div className="search-input-wrap">
+                      <Search size={15} />
+                      <input
+                        placeholder="Search store name, Wondersoft ID, Location ID..."
+                        value={storeSearch}
+                        onChange={(e) => setStoreSearch(e.target.value)}
+                      />
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      Showing {filteredStores.length} of {storesList.length} stores
+                    </span>
+                  </div>
+                )}
+
                 {storesLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading stores...</p>
+                  <div className="empty-state">
+                    <p>Loading stores...</p>
+                  </div>
                 ) : storesList.length === 0 ? (
-                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>
-                    No stores added yet.{' '}
-                    <button className="btn btn-primary" style={{ marginLeft: 8 }} onClick={openCreateStorePage}>
-                      <Plus size={14} /> Create Store
-                    </button>
+                  <div className="empty-state">
+                    <div className="empty-state-icon">
+                      <Store size={24} />
+                    </div>
+                    <h3>No stores configured yet</h3>
+                    <p>
+                      Use the <strong>Create Store</strong> button above to add your first store with Wondersoft Store ID and Location ID.
+                    </p>
+                  </div>
+                ) : filteredStores.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-state-icon">
+                      <Search size={22} />
+                    </div>
+                    <h3>No matching stores</h3>
+                    <p>No stores matched "{storeSearch}". Clear your search to see all stores.</p>
                   </div>
                 ) : (
                   <>
@@ -935,7 +1031,7 @@ export default function App() {
                       <table>
                         <thead>
                           <tr>
-                            <th>Store Name</th>
+                            <th>Store</th>
                             <th>Wondersoft Store ID</th>
                             <th>Location ID</th>
                             <th>Code</th>
@@ -946,21 +1042,21 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {storesList.map((st) => (
+                          {filteredStores.map((st) => (
                             <tr key={st.id}>
                               <td>
                                 <strong>{st.name}</strong>
                                 {(st.phone || st.address) && (
-                                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
+                                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
                                     {[st.phone, st.address].filter(Boolean).join(' • ')}
                                   </div>
                                 )}
                               </td>
-                              <td>{st.wondersoft_store_id || '—'}</td>
-                              <td>{st.location_id || '—'}</td>
-                              <td>{st.code || '—'}</td>
+                              <td>{st.wondersoft_store_id ? <span className="code-chip">{st.wondersoft_store_id}</span> : '—'}</td>
+                              <td>{st.location_id ? <span className="code-chip">{st.location_id}</span> : '—'}</td>
+                              <td>{st.code ? <span className="code-chip">{st.code}</span> : '—'}</td>
                               <td>{st.shiprocket_pickup_location || '—'}</td>
-                              <td>{st.shop_domain || '—'}</td>
+                              <td style={{ color: 'var(--muted)', fontSize: 12.5 }}>{st.shop_domain || '—'}</td>
                               <td>
                                 <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
                                   {st.is_active !== false ? 'Active' : 'Disabled'}
@@ -968,20 +1064,20 @@ export default function App() {
                               </td>
                               <td>
                                 <div className="controls">
-                                  <button className="btn btn-secondary" onClick={() => openEditStorePage(st)}>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
                                     <Pencil size={13} /> Edit
                                   </button>
                                   {confirmDeleteStoreId === st.id ? (
                                     <>
-                                      <button className="btn btn-danger" onClick={() => handleDeleteStore(st.id)}>
-                                        Confirm Delete
+                                      <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
+                                        Confirm
                                       </button>
-                                      <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
+                                      <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
                                         Cancel
                                       </button>
                                     </>
                                   ) : (
-                                    <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
+                                    <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
                                       <Trash2 size={13} /> Delete
                                     </button>
                                   )}
@@ -994,7 +1090,7 @@ export default function App() {
                     </div>
 
                     <div className="mobile-cards">
-                      {storesList.map((st) => (
+                      {filteredStores.map((st) => (
                         <div key={st.id} className="mobile-card">
                           <div className="mobile-card-head">
                             <div>
@@ -1030,20 +1126,20 @@ export default function App() {
                             </div>
                           </div>
                           <div className="mobile-card-actions">
-                            <button className="btn btn-secondary" onClick={() => openEditStorePage(st)}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
                               <Pencil size={13} /> Edit
                             </button>
                             {confirmDeleteStoreId === st.id ? (
                               <>
-                                <button className="btn btn-danger" onClick={() => handleDeleteStore(st.id)}>
+                                <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
                                   Confirm Delete
                                 </button>
-                                <button className="btn btn-secondary" onClick={() => setConfirmDeleteStoreId(null)}>
+                                <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
                                   Cancel
                                 </button>
                               </>
                             ) : (
-                              <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteStoreId(st.id)}>
+                              <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
                                 <Trash2 size={13} /> Delete
                               </button>
                             )}
@@ -1058,42 +1154,43 @@ export default function App() {
           )
         ) : route.module === 'staff' && canManageStaff ? (
           route.mode === 'create' ? (
-            <>
+            <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
                   <button className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
                     <ArrowLeft size={14} /> Back to Staff
                   </button>
-                  <h1>Create Staff User</h1>
+                  <div className="page-title-block">
+                    <h1>Create Staff User</h1>
+                    <p className="page-subtitle">Provision a new account for the Staff Orders Portal.</p>
+                  </div>
                 </div>
               </div>
 
-              {staffMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: staffMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: staffMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: staffMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {staffMsg.text}
-                </div>
-              )}
+              {staffMsg && <AlertBanner tone={staffMsg.tone} text={staffMsg.text} onDismiss={() => setStaffMsg(null)} />}
 
               <div className="panel">
+                <div className="panel-header">
+                  <h2>Account Details</h2>
+                </div>
                 <form className="form-grid" onSubmit={handleCreateStaff}>
                   <div className="form-field">
-                    <label>Full Name *</label>
-                    <input required placeholder="Full Name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                    <label>
+                      Full Name <span className="req-star">*</span>
+                    </label>
+                    <input required placeholder="e.g. Rahul Sharma" value={newName} onChange={(e) => setNewName(e.target.value)} />
                   </div>
                   <div className="form-field">
-                    <label>Email *</label>
-                    <input required type="email" placeholder="Email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+                    <label>
+                      Email <span className="req-star">*</span>
+                    </label>
+                    <input required type="email" placeholder="rahul@company.com" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
                   </div>
                   <div className="form-field">
-                    <label>Password *</label>
-                    <input required minLength={6} type="password" placeholder="Password (min 6)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                    <label>
+                      Password <span className="req-star">*</span>
+                    </label>
+                    <input required minLength={6} type="password" placeholder="Minimum 6 characters" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                   </div>
                   <div className="form-field">
                     <label>Role</label>
@@ -1124,44 +1221,40 @@ export default function App() {
                   </div>
                 </form>
               </div>
-            </>
+            </div>
           ) : route.mode === 'edit' ? (
-            <>
+            <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
                   <button className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
                     <ArrowLeft size={14} /> Back to Staff
                   </button>
-                  <h1>Update Staff User {editingStaff ? `: ${editingStaff.name}` : `#${route.id}`}</h1>
+                  <div className="page-title-block">
+                    <h1>Update Staff User {editingStaff ? `— ${editingStaff.name}` : `#${route.id}`}</h1>
+                    <p className="page-subtitle">Modify role permissions, credentials, or account status.</p>
+                  </div>
                 </div>
               </div>
 
-              {staffMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: staffMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: staffMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: staffMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {staffMsg.text}
-                </div>
-              )}
+              {staffMsg && <AlertBanner tone={staffMsg.tone} text={staffMsg.text} onDismiss={() => setStaffMsg(null)} />}
 
               <div className="panel">
                 {staffEditLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading staff user...</p>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading staff user...</p>
                 ) : !editingStaff ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Staff user not found.</p>
+                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Staff user not found.</p>
                 ) : (
                   <form className="form-grid" onSubmit={handleUpdateStaff}>
                     <div className="form-field">
-                      <label>Name *</label>
+                      <label>
+                        Full Name <span className="req-star">*</span>
+                      </label>
                       <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
                     </div>
                     <div className="form-field">
-                      <label>Email *</label>
+                      <label>
+                        Email <span className="req-star">*</span>
+                      </label>
                       <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
                     </div>
                     <div className="form-field">
@@ -1174,13 +1267,13 @@ export default function App() {
                     </div>
                     <div className="form-field">
                       <label>New Password</label>
-                      <input type="password" minLength={6} placeholder="Optional (min 6)" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
+                      <input type="password" minLength={6} placeholder="Leave blank to keep existing" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
                     </div>
                     <div className="form-field">
-                      <label>Status</label>
+                      <label>Account Status</label>
                       <label className="checkbox-field">
                         <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
-                        Active
+                        Active account
                       </label>
                     </div>
                     <div className="form-actions">
@@ -1194,14 +1287,20 @@ export default function App() {
                   </form>
                 )}
               </div>
-            </>
+            </div>
           ) : (
             <>
               <div className="topbar">
-                <h1>Staff Management ({staffList.length})</h1>
+                <div className="page-title-block">
+                  <div className="page-title-row">
+                    <h1>Staff Management</h1>
+                    <span className="count-pill">{staffList.length}</span>
+                  </div>
+                  <p className="page-subtitle">Manage team members, portal access roles, and store assignments.</p>
+                </div>
                 <div className="controls">
                   <button className="btn btn-primary" onClick={openCreateStaffPage}>
-                    <Plus size={14} /> Create Staff
+                    <Plus size={15} /> Create Staff
                   </button>
                   <button className="btn btn-secondary" onClick={loadStaff} disabled={staffLoading}>
                     <RefreshCw size={14} /> Refresh
@@ -1209,28 +1308,54 @@ export default function App() {
                 </div>
               </div>
 
-              {staffMsg && (
-                <div
-                  className="panel"
-                  style={{
-                    background: staffMsg.tone === 'err' ? '#fee2e2' : '#dcfce7',
-                    borderColor: staffMsg.tone === 'err' ? '#fecaca' : '#bbf7d0',
-                    color: staffMsg.tone === 'err' ? '#991b1b' : '#166534',
-                  }}
-                >
-                  {staffMsg.text}
-                </div>
-              )}
+              {staffMsg && <AlertBanner tone={staffMsg.tone} text={staffMsg.text} onDismiss={() => setStaffMsg(null)} />}
 
-              <div className="panel">
+              <div className="panel table-panel">
+                {staffList.length > 0 && (
+                  <div className="panel-toolbar">
+                    <div className="controls filter-controls" style={{ flex: '1 1 auto' }}>
+                      <div className="search-input-wrap">
+                        <Search size={15} />
+                        <input
+                          placeholder="Search name, email, store..."
+                          value={staffSearch}
+                          onChange={(e) => setStaffSearch(e.target.value)}
+                        />
+                      </div>
+                      <select value={staffRoleFilter} onChange={(e) => setStaffRoleFilter(e.target.value)}>
+                        <option value="">All Roles</option>
+                        <option value="super_admin">Super Admin</option>
+                        <option value="ops_manager">Ops Manager</option>
+                        <option value="store_staff">Store Staff</option>
+                      </select>
+                    </div>
+                    <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                      Showing {filteredStaff.length} of {staffList.length} members
+                    </span>
+                  </div>
+                )}
+
                 {staffLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading staff users...</p>
+                  <div className="empty-state">
+                    <p>Loading staff users...</p>
+                  </div>
                 ) : staffList.length === 0 ? (
-                  <div style={{ color: 'var(--muted)', fontSize: 13 }}>
-                    No staff users found.{' '}
-                    <button className="btn btn-primary" style={{ marginLeft: 8 }} onClick={openCreateStaffPage}>
-                      <Plus size={14} /> Create Staff
-                    </button>
+                  <div className="empty-state">
+                    <div className="empty-state-icon">
+                      <Users size={24} />
+                    </div>
+                    <h3>No staff members yet</h3>
+                    <p>
+                      Use the <strong>Create Staff</strong> button above to invite team members to the portal.
+                    </p>
+                  </div>
+                ) : filteredStaff.length === 0 ? (
+                  <div className="empty-state">
+                    <div className="empty-state-icon">
+                      <Search size={22} />
+                    </div>
+                    <h3>No matching staff members</h3>
+                    <p>Adjust your search or role filter to view team members.</p>
                   </div>
                 ) : (
                   <>
@@ -1238,8 +1363,7 @@ export default function App() {
                       <table>
                         <thead>
                           <tr>
-                            <th>Name</th>
-                            <th>Email</th>
+                            <th>Member</th>
                             <th>Store</th>
                             <th>Role</th>
                             <th>Status</th>
@@ -1247,12 +1371,23 @@ export default function App() {
                           </tr>
                         </thead>
                         <tbody>
-                          {staffList.map((s) => (
+                          {filteredStaff.map((s) => (
                             <tr key={s.id}>
-                              <td><strong>{s.name}</strong></td>
-                              <td>{s.email}</td>
-                              <td>{s.shop_domain || 'All Stores'}</td>
-                              <td>{s.role}</td>
+                              <td>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                  <span className="avatar-circle light">{getInitials(s.name)}</span>
+                                  <div>
+                                    <strong>{s.name}</strong>
+                                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>{s.email}</div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td style={{ color: 'var(--muted)', fontSize: 12.5 }}>{s.shop_domain || 'All Stores'}</td>
+                              <td>
+                                <span className={`badge ${s.role === 'super_admin' ? 'badge-info' : 'badge-neutral'}`}>
+                                  {formatRoleLabel(s.role)}
+                                </span>
+                              </td>
                               <td>
                                 <span className={`badge ${s.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
                                   {s.is_active !== false ? 'Active' : 'Disabled'}
@@ -1260,21 +1395,21 @@ export default function App() {
                               </td>
                               <td>
                                 <div className="controls">
-                                  <button className="btn btn-secondary" onClick={() => openEditStaffPage(s)}>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => openEditStaffPage(s)}>
                                     <Pencil size={13} /> Edit
                                   </button>
                                   {s.id !== user.id && (
                                     confirmDeleteId === s.id ? (
                                       <>
-                                        <button className="btn btn-danger" onClick={() => handleDeleteStaff(s.id)}>
-                                          Confirm Delete
+                                        <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStaff(s.id)}>
+                                          Confirm
                                         </button>
-                                        <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                                        <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteId(null)}>
                                           Cancel
                                         </button>
                                       </>
                                     ) : (
-                                      <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
+                                      <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteId(s.id)}>
                                         <Trash2 size={13} /> Delete
                                       </button>
                                     )
@@ -1288,7 +1423,7 @@ export default function App() {
                     </div>
 
                     <div className="mobile-cards">
-                      {staffList.map((s) => (
+                      {filteredStaff.map((s) => (
                         <div key={s.id} className="mobile-card">
                           <div className="mobile-card-head">
                             <div>
@@ -1302,7 +1437,7 @@ export default function App() {
                           <div className="mobile-kv-grid">
                             <div>
                               <div className="mobile-kv-label">Role</div>
-                              <div className="mobile-kv-val">{s.role}</div>
+                              <div className="mobile-kv-val">{formatRoleLabel(s.role)}</div>
                             </div>
                             <div>
                               <div className="mobile-kv-label">Store</div>
@@ -1310,21 +1445,21 @@ export default function App() {
                             </div>
                           </div>
                           <div className="mobile-card-actions">
-                            <button className="btn btn-secondary" onClick={() => openEditStaffPage(s)}>
+                            <button className="btn btn-secondary btn-sm" onClick={() => openEditStaffPage(s)}>
                               <Pencil size={13} /> Edit
                             </button>
                             {s.id !== user.id && (
                               confirmDeleteId === s.id ? (
                                 <>
-                                  <button className="btn btn-danger" onClick={() => handleDeleteStaff(s.id)}>
+                                  <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStaff(s.id)}>
                                     Confirm Delete
                                   </button>
-                                  <button className="btn btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteId(null)}>
                                     Cancel
                                   </button>
                                 </>
                               ) : (
-                                <button className="btn btn-secondary" style={{ color: '#dc2626' }} onClick={() => setConfirmDeleteId(s.id)}>
+                                <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteId(s.id)}>
                                   <Trash2 size={13} /> Delete
                                 </button>
                               )
@@ -1345,7 +1480,10 @@ export default function App() {
                 <button className="btn btn-secondary" onClick={() => navigate({ module: 'orders', mode: 'list' })}>
                   <ArrowLeft size={14} /> Back to Orders
                 </button>
-                <h1>Order {orderDetail ? String(orderDetail.order.name) : `#${route.id}`}</h1>
+                <div className="page-title-block">
+                  <h1>Order {orderDetail ? String(orderDetail.order.name) : `#${route.id}`}</h1>
+                  <p className="page-subtitle">Synced Shopify order summary and purchased line items.</p>
+                </div>
               </div>
               {orderDetail && (
                 <div className="controls">
@@ -1355,15 +1493,11 @@ export default function App() {
               )}
             </div>
 
-            {orderDetailError && (
-              <div className="panel" style={{ background: '#fee2e2', borderColor: '#fecaca', color: '#991b1b' }}>
-                {orderDetailError}
-              </div>
-            )}
+            {orderDetailError && <AlertBanner tone="err" text={orderDetailError} />}
 
             {orderDetailLoading ? (
               <div className="panel">
-                <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading order details...</p>
+                <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading order details...</p>
               </div>
             ) : orderDetail ? (
               <>
@@ -1396,9 +1530,9 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="panel">
-                  <div className="panel-header">
-                    <h2>Line Items ({orderDetail.lineItems.length})</h2>
+                <div className="panel table-panel">
+                  <div className="panel-toolbar">
+                    <strong style={{ fontSize: 15 }}>Line Items ({orderDetail.lineItems.length})</strong>
                   </div>
                   <div className="desktop-table table-wrap">
                     <table>
@@ -1414,9 +1548,9 @@ export default function App() {
                         {orderDetail.lineItems.map((li) => (
                           <tr key={String(li.id)}>
                             <td>
-                              {String(li.title)} {li.variant_title ? `(${String(li.variant_title)})` : ''}
+                              <strong>{String(li.title)}</strong> {li.variant_title ? `(${String(li.variant_title)})` : ''}
                             </td>
-                            <td>{String(li.sku || '—')}</td>
+                            <td>{li.sku ? <span className="code-chip">{String(li.sku)}</span> : '—'}</td>
                             <td>{String(li.quantity)}</td>
                             <td>{String(li.price)}</td>
                           </tr>
@@ -1452,7 +1586,13 @@ export default function App() {
         ) : (
           <>
             <div className="topbar">
-              <h1>Orders ({total})</h1>
+              <div className="page-title-block">
+                <div className="page-title-row">
+                  <h1>Orders</h1>
+                  <span className="count-pill">{total}</span>
+                </div>
+                <p className="page-subtitle">Real-time synced orders from Shopify webhooks and historical imports.</p>
+              </div>
               <div className="controls">
                 {!user.shop_domain && shops.length > 0 && (
                   <select
@@ -1477,23 +1617,22 @@ export default function App() {
               </div>
             </div>
 
-            {errorMsg && (
-              <div className="panel" style={{ background: '#fee2e2', borderColor: '#fecaca', color: '#991b1b' }}>
-                {errorMsg}
-              </div>
-            )}
+            {errorMsg && <AlertBanner tone="err" text={errorMsg} onDismiss={() => setErrorMsg('')} />}
 
-            <div className="panel">
-              <div className="panel-header">
-                <div className="controls filter-controls">
-                  <input
-                    placeholder="Search order #, email, phone..."
-                    value={search}
-                    onChange={(e) => {
-                      setPage(0);
-                      setSearch(e.target.value);
-                    }}
-                  />
+            <div className="panel table-panel">
+              <div className="panel-toolbar">
+                <div className="controls filter-controls" style={{ flex: '1 1 auto' }}>
+                  <div className="search-input-wrap">
+                    <Search size={15} />
+                    <input
+                      placeholder="Search order #, email, phone..."
+                      value={search}
+                      onChange={(e) => {
+                        setPage(0);
+                        setSearch(e.target.value);
+                      }}
+                    />
+                  </div>
                   <select
                     value={financialFilter}
                     onChange={(e) => {
@@ -1525,11 +1664,17 @@ export default function App() {
               </div>
 
               {loading ? (
-                <p style={{ color: 'var(--muted)', fontSize: 13 }}>Loading orders from database...</p>
+                <div className="empty-state">
+                  <p>Loading orders from database...</p>
+                </div>
               ) : orders.length === 0 ? (
-                <p style={{ color: 'var(--muted)', fontSize: 13 }}>
-                  No orders found in database yet. Sync orders from the Shopify App to view them here.
-                </p>
+                <div className="empty-state">
+                  <div className="empty-state-icon">
+                    <ShoppingCart size={24} />
+                  </div>
+                  <h3>No orders found</h3>
+                  <p>Sync historical orders or wait for incoming Shopify webhooks to see them listed here.</p>
+                </div>
               ) : (
                 <>
                   <div className="desktop-table table-wrap">
@@ -1554,21 +1699,23 @@ export default function App() {
                             onClick={() => navigate({ module: 'orders', mode: 'detail', id: o.id })}
                           >
                             <td><strong>{o.name}</strong></td>
-                            <td>{o.shopify_created_at ? new Date(o.shopify_created_at).toLocaleString() : '—'}</td>
+                            <td style={{ color: 'var(--muted)', fontSize: 12.5 }}>
+                              {o.shopify_created_at ? new Date(o.shopify_created_at).toLocaleString() : '—'}
+                            </td>
                             <td>{o.email || o.phone || '—'}</td>
                             <td>{String(o.items_count)}</td>
                             <td><StatusBadge value={o.financial_status} /></td>
                             <td><StatusBadge value={o.fulfillment_status} /></td>
-                            <td>{o.currency} {o.total_price}</td>
+                            <td><strong>{o.currency} {o.total_price}</strong></td>
                             <td>
                               <button
-                                className="btn btn-secondary"
+                                className="btn btn-secondary btn-sm"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   navigate({ module: 'orders', mode: 'detail', id: o.id });
                                 }}
                               >
-                                <Eye size={14} /> View
+                                <Eye size={13} /> View
                               </button>
                             </td>
                           </tr>
@@ -1615,13 +1762,13 @@ export default function App() {
                         </div>
                         <div className="mobile-card-actions">
                           <button
-                            className="btn btn-secondary"
+                            className="btn btn-secondary btn-sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               navigate({ module: 'orders', mode: 'detail', id: o.id });
                             }}
                           >
-                            <Eye size={14} /> View Order
+                            <Eye size={13} /> View Order
                           </button>
                         </div>
                       </div>
@@ -1636,10 +1783,10 @@ export default function App() {
                     Page {page + 1} of {totalPages}
                   </span>
                   <div className="controls">
-                    <button className="btn btn-secondary" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
+                    <button className="btn btn-secondary btn-sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
                       Previous
                     </button>
-                    <button className="btn btn-secondary" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                    <button className="btn btn-secondary btn-sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
                       Next
                     </button>
                   </div>
