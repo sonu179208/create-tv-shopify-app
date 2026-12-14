@@ -1,6 +1,6 @@
 # `create-tv-shopify-app`
 
-Zero-dependency cross-platform CLI (**Windows, macOS, Linux**) to scaffold a unified TechVantra Shopify App powered by [`@sonu179208/shopify-base`](https://github.com/sonu179208/tv-shopify-base).
+Zero-dependency cross-platform CLI (**Windows, macOS, Linux**) to scaffold a unified TechVantra Shopify App powered by [`@sonu179208/shopify-base`](https://github.com/sonu179208/kaghati-sdk).
 
 Each scaffolded app includes:
 - Shopify OAuth + Automatic Token Exchange + Embedded App Home (`/`)
@@ -84,5 +84,5 @@ cp .env.example .env      # PowerShell: Copy-Item .env.example .env
 6. Verify `curl https://your-domain.com/healthz`.
 
 Full step-by-step VPS deployment instructions (including PostgreSQL commands, Nginx config, PM2 `ecosystem.config.cjs`, SSL, and updates):
-- [`tv-shopify-base` Server Deployment Guide](https://github.com/sonu179208/tv-shopify-base#4-production-server-deployment-guide-ubuntu--debian-vps)
+- [`kaghati-sdk` Server Deployment Guide](https://github.com/sonu179208/kaghati-sdk#4-production-server-deployment-guide-ubuntu--debian-vps)
 - [`tv-base-app` Reference Deployment Guide](https://github.com/sonu179208/tv-base-app#readme)

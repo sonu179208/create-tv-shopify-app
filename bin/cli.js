@@ -982,7 +982,7 @@ async function scaffoldApp(opts) {
         },
         dependencies: {
             '@fastify/static': '^8.1.1',
-            '@sonu179208/shopify-base': 'github:sonu179208/tv-shopify-base#main',
+            '@sonu179208/shopify-base': 'github:sonu179208/kaghati-sdk#main',
             dotenv: '^16.4.7',
             'lucide-react': '^0.475.0',
             react: '^18.3.1',
