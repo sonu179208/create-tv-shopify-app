@@ -422,6 +422,37 @@ html, body {
   align-items: start;
 }
 
+.form-section-title {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  padding-top: 8px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.form-section-title.first {
+  padding-top: 0;
+  margin-top: 0;
+  border-top: none;
+}
+
+.inline-link {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.inline-link:hover {
+  text-decoration: underline;
+}
+
 .form-field {
   display: flex;
   flex-direction: column;

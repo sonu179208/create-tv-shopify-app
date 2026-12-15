@@ -3,8 +3,10 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ExternalLink,
   Eye,
   LogOut,
+  MapPin,
   Menu,
   Pencil,
   Plus,
@@ -82,12 +84,97 @@ interface PortalStore {
   name: string;
   code: string | null;
   wondersoft_store_id: string | null;
-  location_id: string | null;
   shiprocket_pickup_location: string | null;
-  address: string | null;
+  email: string | null;
   phone: string | null;
+  address: string | null;
+  address_line_1: string | null;
+  address_line_2: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  country: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  google_maps_url: string | null;
   is_active: boolean;
   created_at?: string;
+}
+
+interface StoreFormValues {
+  name: string;
+  shop_domain: string;
+  code: string;
+  wondersoft_store_id: string;
+  shiprocket_pickup_location: string;
+  email: string;
+  phone: string;
+  address_line_1: string;
+  address_line_2: string;
+  city: string;
+  state: string;
+  pincode: string;
+  country: string;
+  latitude: string;
+  longitude: string;
+  google_maps_url: string;
+  is_active: boolean;
+}
+
+const EMPTY_STORE_FORM: StoreFormValues = {
+  name: '',
+  shop_domain: '',
+  code: '',
+  wondersoft_store_id: '',
+  shiprocket_pickup_location: '',
+  email: '',
+  phone: '',
+  address_line_1: '',
+  address_line_2: '',
+  city: '',
+  state: '',
+  pincode: '',
+  country: 'India',
+  latitude: '',
+  longitude: '',
+  google_maps_url: '',
+  is_active: true,
+};
+
+function storeToFormValues(st: PortalStore): StoreFormValues {
+  return {
+    name: st.name || '',
+    shop_domain: st.shop_domain || '',
+    code: st.code || '',
+    wondersoft_store_id: st.wondersoft_store_id || '',
+    shiprocket_pickup_location: st.shiprocket_pickup_location || '',
+    email: st.email || '',
+    phone: st.phone || '',
+    address_line_1: st.address_line_1 || st.address || '',
+    address_line_2: st.address_line_2 || '',
+    city: st.city || '',
+    state: st.state || '',
+    pincode: st.pincode || '',
+    country: st.country || 'India',
+    latitude: st.latitude || '',
+    longitude: st.longitude || '',
+    google_maps_url: st.google_maps_url || '',
+    is_active: st.is_active !== false,
+  };
+}
+
+function resolveStoreMapUrl(st: Pick<PortalStore, 'google_maps_url' | 'latitude' | 'longitude'>): string | null {
+  if (st.google_maps_url?.trim()) return st.google_maps_url.trim();
+  if (st.latitude?.trim() && st.longitude?.trim()) {
+    return `https://www.google.com/maps?q=${encodeURIComponent(`${st.latitude.trim()},${st.longitude.trim()}`)}`;
+  }
+  return null;
+}
+
+function formatStoreLocality(st: PortalStore): string {
+  const parts = [st.city, st.state, st.pincode].map((v) => (v || '').trim()).filter(Boolean);
+  if (parts.length > 0) return parts.join(', ');
+  return st.address || '';
 }
 
 interface StaffUser {
@@ -174,6 +261,210 @@ function AlertBanner({
   );
 }
 
+function StoreFormFields({
+  form,
+  setForm,
+  shops,
+  userShopDomain,
+  allowUnassignedShop,
+}: {
+  form: StoreFormValues;
+  setForm: React.Dispatch<React.SetStateAction<StoreFormValues>>;
+  shops: Shop[];
+  userShopDomain: string | null;
+  allowUnassignedShop?: boolean;
+}) {
+  const update = <K extends keyof StoreFormValues>(key: K, val: StoreFormValues[K]) =>
+    setForm((prev) => ({ ...prev, [key]: val }));
+
+  const mapPreview = resolveStoreMapUrl(form);
+
+  return (
+    <>
+      <div className="form-section-title first">Store & Integration Mapping</div>
+      <div className="form-field">
+        <label>
+          Store Name <span className="req-star">*</span>
+        </label>
+        <input
+          required
+          placeholder="e.g. Mumbai Flagship Store"
+          value={form.name}
+          onChange={(e) => update('name', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Store Code</label>
+        <input
+          placeholder="e.g. MUM-01"
+          value={form.code}
+          onChange={(e) => update('code', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Wondersoft Store ID</label>
+        <input
+          placeholder="e.g. 2"
+          value={form.wondersoft_store_id}
+          onChange={(e) => update('wondersoft_store_id', e.target.value)}
+        />
+        <span className="field-hint">Wondersoft POS store / location ID used for inventory & order sync.</span>
+      </div>
+      <div className="form-field">
+        <label>Shiprocket Pickup Location</label>
+        <input
+          placeholder="Exact Shiprocket pickup warehouse name"
+          value={form.shiprocket_pickup_location}
+          onChange={(e) => update('shiprocket_pickup_location', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Store Status</label>
+        <select
+          value={form.is_active ? 'active' : 'inactive'}
+          onChange={(e) => update('is_active', e.target.value === 'active')}
+        >
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+      {!userShopDomain && shops.length > 0 && (
+        <div className="form-field">
+          <label>Shopify Store</label>
+          <select
+            value={form.shop_domain || (allowUnassignedShop ? '' : shops[0]?.shop_domain || '')}
+            onChange={(e) => update('shop_domain', e.target.value)}
+          >
+            {allowUnassignedShop && <option value="">All / Unassigned</option>}
+            {shops.map((s) => (
+              <option key={s.shop_domain} value={s.shop_domain}>
+                {s.shop_domain}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      <div className="form-section-title">Contact Details</div>
+      <div className="form-field">
+        <label>Email ID</label>
+        <input
+          type="email"
+          placeholder="store@company.com"
+          value={form.email}
+          onChange={(e) => update('email', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Phone</label>
+        <input
+          placeholder="+91 98765 43210"
+          value={form.phone}
+          onChange={(e) => update('phone', e.target.value)}
+        />
+      </div>
+
+      <div className="form-section-title">Store Address</div>
+      <div className="form-field">
+        <label>Address Line 1</label>
+        <input
+          placeholder="Building, street, shop no."
+          value={form.address_line_1}
+          onChange={(e) => update('address_line_1', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Address Line 2</label>
+        <input
+          placeholder="Area, landmark, locality"
+          value={form.address_line_2}
+          onChange={(e) => update('address_line_2', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>City</label>
+        <input
+          placeholder="e.g. Mumbai"
+          value={form.city}
+          onChange={(e) => update('city', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>State</label>
+        <input
+          placeholder="e.g. Maharashtra"
+          value={form.state}
+          onChange={(e) => update('state', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Pincode / Postal Code</label>
+        <input
+          placeholder="e.g. 400053"
+          value={form.pincode}
+          onChange={(e) => update('pincode', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Country</label>
+        <input
+          placeholder="e.g. India"
+          value={form.country}
+          onChange={(e) => update('country', e.target.value)}
+        />
+      </div>
+
+      <div className="form-section-title">Coordinates & Map</div>
+      <div className="form-field">
+        <label>Latitude</label>
+        <input
+          placeholder="e.g. 19.0760"
+          value={form.latitude}
+          onChange={(e) => update('latitude', e.target.value)}
+        />
+      </div>
+      <div className="form-field">
+        <label>Longitude</label>
+        <input
+          placeholder="e.g. 72.8777"
+          value={form.longitude}
+          onChange={(e) => update('longitude', e.target.value)}
+        />
+      </div>
+      <div className="form-field full-span">
+        <label>Google Maps Link</label>
+        <input
+          type="url"
+          placeholder="https://maps.google.com/?q=19.0760,72.8777"
+          value={form.google_maps_url}
+          onChange={(e) => update('google_maps_url', e.target.value)}
+        />
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
+          {form.latitude.trim() && form.longitude.trim() && !form.google_maps_url.trim() && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                update(
+                  'google_maps_url',
+                  `https://www.google.com/maps?q=${encodeURIComponent(`${form.latitude.trim()},${form.longitude.trim()}`)}`,
+                )
+              }
+            >
+              <MapPin size={12} /> Generate Link from Lat/Lng
+            </button>
+          )}
+          {mapPreview && (
+            <a className="inline-link" style={{ fontSize: 12 }} href={mapPreview} target="_blank" rel="noreferrer">
+              <ExternalLink size={12} /> Preview on Google Maps
+            </a>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState<StaffUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -233,26 +524,11 @@ export default function App() {
   const [storesLoading, setStoresLoading] = useState(false);
   const [storeMsg, setStoreMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
   const [storeSaving, setStoreSaving] = useState(false);
-  const [storeName, setStoreName] = useState('');
-  const [storeShopDomain, setStoreShopDomain] = useState('');
-  const [storeCode, setStoreCode] = useState('');
-  const [wondersoftStoreId, setWondersoftStoreId] = useState('');
-  const [locationId, setLocationId] = useState('');
-  const [shiprocketPickup, setShiprocketPickup] = useState('');
-  const [storePhone, setStorePhone] = useState('');
-  const [storeAddress, setStoreAddress] = useState('');
+  const [createStoreForm, setCreateStoreForm] = useState<StoreFormValues>(EMPTY_STORE_FORM);
 
   const [editingStore, setEditingStore] = useState<PortalStore | null>(null);
   const [storeEditLoading, setStoreEditLoading] = useState(false);
-  const [editStoreName, setEditStoreName] = useState('');
-  const [editStoreShopDomain, setEditStoreShopDomain] = useState('');
-  const [editStoreCode, setEditStoreCode] = useState('');
-  const [editWondersoftStoreId, setEditWondersoftStoreId] = useState('');
-  const [editLocationId, setEditLocationId] = useState('');
-  const [editShiprocketPickup, setEditShiprocketPickup] = useState('');
-  const [editStorePhone, setEditStorePhone] = useState('');
-  const [editStoreAddress, setEditStoreAddress] = useState('');
-  const [editStoreActive, setEditStoreActive] = useState(true);
+  const [editStoreForm, setEditStoreForm] = useState<StoreFormValues>(EMPTY_STORE_FORM);
   const [confirmDeleteStoreId, setConfirmDeleteStoreId] = useState<number | null>(null);
 
   const canManageStaff = Boolean(user && (user.role === 'super_admin' || user.role === 'ops_manager'));
@@ -262,7 +538,18 @@ export default function App() {
     const q = storeSearch.trim().toLowerCase();
     if (!q) return storesList;
     return storesList.filter((st) =>
-      [st.name, st.wondersoft_store_id, st.location_id, st.code, st.shiprocket_pickup_location, st.shop_domain]
+      [
+        st.name,
+        st.wondersoft_store_id,
+        st.code,
+        st.shiprocket_pickup_location,
+        st.email,
+        st.phone,
+        st.city,
+        st.state,
+        st.pincode,
+        st.shop_domain,
+      ]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q)),
     );
@@ -426,15 +713,7 @@ export default function App() {
         const res = await api<{ store: PortalStore }>(`/api/portal/stores/${id}`);
         const st = res.store;
         setEditingStore(st);
-        setEditStoreName(st.name);
-        setEditStoreShopDomain(st.shop_domain || '');
-        setEditStoreCode(st.code || '');
-        setEditWondersoftStoreId(st.wondersoft_store_id || '');
-        setEditLocationId(st.location_id || '');
-        setEditShiprocketPickup(st.shiprocket_pickup_location || '');
-        setEditStorePhone(st.phone || '');
-        setEditStoreAddress(st.address || '');
-        setEditStoreActive(st.is_active !== false);
+        setEditStoreForm(storeToFormValues(st));
       } catch (err) {
         setEditingStore(null);
         setStoreMsg({ tone: 'err', text: err instanceof Error ? err.message : String(err) });
@@ -461,14 +740,10 @@ export default function App() {
 
   function openCreateStorePage() {
     setStoreMsg(null);
-    setStoreName('');
-    setStoreCode('');
-    setWondersoftStoreId('');
-    setLocationId('');
-    setShiprocketPickup('');
-    setStorePhone('');
-    setStoreAddress('');
-    setStoreShopDomain(user?.shop_domain || selectedShop || shops[0]?.shop_domain || '');
+    setCreateStoreForm({
+      ...EMPTY_STORE_FORM,
+      shop_domain: user?.shop_domain || selectedShop || shops[0]?.shop_domain || '',
+    });
     navigate({ module: 'stores', mode: 'create' });
   }
 
@@ -476,15 +751,7 @@ export default function App() {
     setStoreMsg(null);
     setConfirmDeleteStoreId(null);
     setEditingStore(st);
-    setEditStoreName(st.name);
-    setEditStoreShopDomain(st.shop_domain || '');
-    setEditStoreCode(st.code || '');
-    setEditWondersoftStoreId(st.wondersoft_store_id || '');
-    setEditLocationId(st.location_id || '');
-    setEditShiprocketPickup(st.shiprocket_pickup_location || '');
-    setEditStorePhone(st.phone || '');
-    setEditStoreAddress(st.address || '');
-    setEditStoreActive(st.is_active !== false);
+    setEditStoreForm(storeToFormValues(st));
     navigate({ module: 'stores', mode: 'edit', id: st.id });
   }
 
@@ -496,23 +763,26 @@ export default function App() {
       await api('/api/portal/stores', {
         method: 'POST',
         body: JSON.stringify({
-          name: storeName,
-          shop_domain: user?.shop_domain || storeShopDomain || selectedShop || shops[0]?.shop_domain || '',
-          code: storeCode || null,
-          wondersoft_store_id: wondersoftStoreId || null,
-          location_id: locationId || null,
-          shiprocket_pickup_location: shiprocketPickup || null,
-          phone: storePhone || null,
-          address: storeAddress || null,
+          name: createStoreForm.name,
+          shop_domain: user?.shop_domain || createStoreForm.shop_domain || selectedShop || shops[0]?.shop_domain || '',
+          code: createStoreForm.code || null,
+          wondersoft_store_id: createStoreForm.wondersoft_store_id || null,
+          shiprocket_pickup_location: createStoreForm.shiprocket_pickup_location || null,
+          email: createStoreForm.email || null,
+          phone: createStoreForm.phone || null,
+          address_line_1: createStoreForm.address_line_1 || null,
+          address_line_2: createStoreForm.address_line_2 || null,
+          city: createStoreForm.city || null,
+          state: createStoreForm.state || null,
+          pincode: createStoreForm.pincode || null,
+          country: createStoreForm.country || null,
+          latitude: createStoreForm.latitude || null,
+          longitude: createStoreForm.longitude || null,
+          google_maps_url: createStoreForm.google_maps_url || null,
+          is_active: createStoreForm.is_active,
         }),
       });
-      setStoreName('');
-      setStoreCode('');
-      setWondersoftStoreId('');
-      setLocationId('');
-      setShiprocketPickup('');
-      setStorePhone('');
-      setStoreAddress('');
+      setCreateStoreForm(EMPTY_STORE_FORM);
       setStoreMsg({ tone: 'ok', text: 'Store created successfully.' });
       navigate({ module: 'stores', mode: 'list' });
     } catch (err) {
@@ -531,15 +801,23 @@ export default function App() {
       await api(`/api/portal/stores/${editingStore.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
-          name: editStoreName,
-          shop_domain: user?.shop_domain || editStoreShopDomain,
-          code: editStoreCode || null,
-          wondersoft_store_id: editWondersoftStoreId || null,
-          location_id: editLocationId || null,
-          shiprocket_pickup_location: editShiprocketPickup || null,
-          phone: editStorePhone || null,
-          address: editStoreAddress || null,
-          is_active: editStoreActive,
+          name: editStoreForm.name,
+          shop_domain: user?.shop_domain || editStoreForm.shop_domain,
+          code: editStoreForm.code || null,
+          wondersoft_store_id: editStoreForm.wondersoft_store_id || null,
+          shiprocket_pickup_location: editStoreForm.shiprocket_pickup_location || null,
+          email: editStoreForm.email || null,
+          phone: editStoreForm.phone || null,
+          address_line_1: editStoreForm.address_line_1 || null,
+          address_line_2: editStoreForm.address_line_2 || null,
+          city: editStoreForm.city || null,
+          state: editStoreForm.state || null,
+          pincode: editStoreForm.pincode || null,
+          country: editStoreForm.country || null,
+          latitude: editStoreForm.latitude || null,
+          longitude: editStoreForm.longitude || null,
+          google_maps_url: editStoreForm.google_maps_url || null,
+          is_active: editStoreForm.is_active,
         }),
       });
       setEditingStore(null);
@@ -816,7 +1094,7 @@ export default function App() {
                   </button>
                   <div className="page-title-block">
                     <h1>Create Store</h1>
-                    <p className="page-subtitle">Configure a retail store with Wondersoft Store ID, Location ID, and pickup mapping.</p>
+                    <p className="page-subtitle">Configure Wondersoft Store ID, contact info, full address, coordinates, and status.</p>
                   </div>
                 </div>
               </div>
@@ -824,52 +1102,13 @@ export default function App() {
               {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
               <div className="panel">
-                <div className="panel-header">
-                  <h2>Store & Mapping Details</h2>
-                </div>
                 <form className="form-grid" onSubmit={handleCreateStore}>
-                  <div className="form-field">
-                    <label>
-                      Store Name <span className="req-star">*</span>
-                    </label>
-                    <input required placeholder="e.g. Mumbai Flagship Store" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>Store Code</label>
-                    <input placeholder="e.g. MUM-01" value={storeCode} onChange={(e) => setStoreCode(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>Wondersoft Store ID</label>
-                    <input placeholder="e.g. WS-MUM-01" value={wondersoftStoreId} onChange={(e) => setWondersoftStoreId(e.target.value)} />
-                    <span className="field-hint">POS store identifier configured in Wondersoft.</span>
-                  </div>
-                  <div className="form-field">
-                    <label>Location ID</label>
-                    <input placeholder="e.g. LOC-987654" value={locationId} onChange={(e) => setLocationId(e.target.value)} />
-                    <span className="field-hint">Shopify / POS location ID for inventory routing.</span>
-                  </div>
-                  <div className="form-field">
-                    <label>Shiprocket Pickup Location</label>
-                    <input placeholder="Exact Shiprocket pickup warehouse name" value={shiprocketPickup} onChange={(e) => setShiprocketPickup(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>Phone</label>
-                    <input placeholder="+91 98765 43210" value={storePhone} onChange={(e) => setStorePhone(e.target.value)} />
-                  </div>
-                  <div className="form-field full-span">
-                    <label>Address</label>
-                    <input placeholder="Street, area, city, pincode" value={storeAddress} onChange={(e) => setStoreAddress(e.target.value)} />
-                  </div>
-                  {!user.shop_domain && shops.length > 0 && (
-                    <div className="form-field">
-                      <label>Shopify Store</label>
-                      <select value={storeShopDomain || shops[0]?.shop_domain || ''} onChange={(e) => setStoreShopDomain(e.target.value)}>
-                        {shops.map((s) => (
-                          <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
+                  <StoreFormFields
+                    form={createStoreForm}
+                    setForm={setCreateStoreForm}
+                    shops={shops}
+                    userShopDomain={user.shop_domain}
+                  />
                   <div className="form-actions">
                     <button type="submit" className="btn btn-primary" disabled={storeSaving}>
                       <Plus size={14} /> {storeSaving ? 'Creating...' : 'Create Store'}
@@ -890,7 +1129,7 @@ export default function App() {
                   </button>
                   <div className="page-title-block">
                     <h1>Update Store {editingStore ? `— ${editingStore.name}` : `#${route.id}`}</h1>
-                    <p className="page-subtitle">Edit Wondersoft Store ID, Location ID, Shiprocket pickup, and store status.</p>
+                    <p className="page-subtitle">Edit Wondersoft Store ID, address, coordinates, Google Maps link, and active status.</p>
                   </div>
                 </div>
               </div>
@@ -904,54 +1143,13 @@ export default function App() {
                   <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Store not found.</p>
                 ) : (
                   <form className="form-grid" onSubmit={handleUpdateStore}>
-                    <div className="form-field">
-                      <label>
-                        Store Name <span className="req-star">*</span>
-                      </label>
-                      <input required placeholder="Store Name" value={editStoreName} onChange={(e) => setEditStoreName(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Store Code</label>
-                      <input placeholder="Store Code" value={editStoreCode} onChange={(e) => setEditStoreCode(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Wondersoft Store ID</label>
-                      <input placeholder="Wondersoft Store ID" value={editWondersoftStoreId} onChange={(e) => setEditWondersoftStoreId(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Location ID</label>
-                      <input placeholder="Location ID" value={editLocationId} onChange={(e) => setEditLocationId(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Shiprocket Pickup Location</label>
-                      <input placeholder="Shiprocket Pickup" value={editShiprocketPickup} onChange={(e) => setEditShiprocketPickup(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Phone</label>
-                      <input placeholder="Phone" value={editStorePhone} onChange={(e) => setEditStorePhone(e.target.value)} />
-                    </div>
-                    <div className="form-field full-span">
-                      <label>Address</label>
-                      <input placeholder="Address" value={editStoreAddress} onChange={(e) => setEditStoreAddress(e.target.value)} />
-                    </div>
-                    {!user.shop_domain && shops.length > 0 && (
-                      <div className="form-field">
-                        <label>Shopify Store</label>
-                        <select value={editStoreShopDomain} onChange={(e) => setEditStoreShopDomain(e.target.value)}>
-                          <option value="">All / Unassigned</option>
-                          {shops.map((s) => (
-                            <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    <div className="form-field">
-                      <label>Store Status</label>
-                      <label className="checkbox-field">
-                        <input type="checkbox" checked={editStoreActive} onChange={(e) => setEditStoreActive(e.target.checked)} />
-                        Active store
-                      </label>
-                    </div>
+                    <StoreFormFields
+                      form={editStoreForm}
+                      setForm={setEditStoreForm}
+                      shops={shops}
+                      userShopDomain={user.shop_domain}
+                      allowUnassignedShop
+                    />
                     <div className="form-actions">
                       <button type="submit" className="btn btn-primary" disabled={storeSaving}>
                         {storeSaving ? 'Saving...' : 'Save Changes'}
@@ -972,7 +1170,7 @@ export default function App() {
                     <h1>Stores & Locations</h1>
                     <span className="count-pill">{storesList.length}</span>
                   </div>
-                  <p className="page-subtitle">Manage retail outlets, Wondersoft Store IDs, Location IDs, and Shiprocket pickup points.</p>
+                  <p className="page-subtitle">Manage retail stores, Wondersoft Store IDs, addresses, coordinates, and Shiprocket pickup points.</p>
                 </div>
                 <div className="controls">
                   <button className="btn btn-primary" onClick={openCreateStorePage}>
@@ -992,7 +1190,7 @@ export default function App() {
                     <div className="search-input-wrap">
                       <Search size={15} />
                       <input
-                        placeholder="Search store name, Wondersoft ID, Location ID..."
+                        placeholder="Search store name, Wondersoft ID, city, email..."
                         value={storeSearch}
                         onChange={(e) => setStoreSearch(e.target.value)}
                       />
@@ -1014,7 +1212,7 @@ export default function App() {
                     </div>
                     <h3>No stores configured yet</h3>
                     <p>
-                      Use the <strong>Create Store</strong> button above to add your first store with Wondersoft Store ID and Location ID.
+                      Use the <strong>Create Store</strong> button above to add your store with Wondersoft Store ID, address, and map coordinates.
                     </p>
                   </div>
                 ) : filteredStores.length === 0 ? (
@@ -1033,119 +1231,141 @@ export default function App() {
                           <tr>
                             <th>Store</th>
                             <th>Wondersoft Store ID</th>
-                            <th>Location ID</th>
                             <th>Code</th>
+                            <th>Contact</th>
+                            <th>City / State & Map</th>
                             <th>Shiprocket Pickup</th>
-                            <th>Shopify Store</th>
                             <th>Status</th>
                             <th>Actions</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {filteredStores.map((st) => (
-                            <tr key={st.id}>
-                              <td>
-                                <strong>{st.name}</strong>
-                                {(st.phone || st.address) && (
-                                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                                    {[st.phone, st.address].filter(Boolean).join(' • ')}
-                                  </div>
-                                )}
-                              </td>
-                              <td>{st.wondersoft_store_id ? <span className="code-chip">{st.wondersoft_store_id}</span> : '—'}</td>
-                              <td>{st.location_id ? <span className="code-chip">{st.location_id}</span> : '—'}</td>
-                              <td>{st.code ? <span className="code-chip">{st.code}</span> : '—'}</td>
-                              <td>{st.shiprocket_pickup_location || '—'}</td>
-                              <td style={{ color: 'var(--muted)', fontSize: 12.5 }}>{st.shop_domain || '—'}</td>
-                              <td>
-                                <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
-                                  {st.is_active !== false ? 'Active' : 'Disabled'}
-                                </span>
-                              </td>
-                              <td>
-                                <div className="controls">
-                                  <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
-                                    <Pencil size={13} /> Edit
-                                  </button>
-                                  {confirmDeleteStoreId === st.id ? (
-                                    <>
-                                      <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
-                                        Confirm
-                                      </button>
-                                      <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
-                                        Cancel
-                                      </button>
-                                    </>
-                                  ) : (
-                                    <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
-                                      <Trash2 size={13} /> Delete
-                                    </button>
+                          {filteredStores.map((st) => {
+                            const mapUrl = resolveStoreMapUrl(st);
+                            const locality = formatStoreLocality(st);
+                            return (
+                              <tr key={st.id}>
+                                <td>
+                                  <strong>{st.name}</strong>
+                                  {st.shop_domain && (
+                                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{st.shop_domain}</div>
                                   )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
+                                </td>
+                                <td>{st.wondersoft_store_id ? <span className="code-chip">{st.wondersoft_store_id}</span> : '—'}</td>
+                                <td>{st.code ? <span className="code-chip">{st.code}</span> : '—'}</td>
+                                <td>
+                                  <div>{st.email || '—'}</div>
+                                  {st.phone && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>{st.phone}</div>}
+                                </td>
+                                <td>
+                                  <div>{locality || '—'}</div>
+                                  {mapUrl && (
+                                    <a className="inline-link" style={{ fontSize: 12, marginTop: 2 }} href={mapUrl} target="_blank" rel="noreferrer">
+                                      <MapPin size={12} /> View Map
+                                    </a>
+                                  )}
+                                </td>
+                                <td>{st.shiprocket_pickup_location || '—'}</td>
+                                <td>
+                                  <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                                    {st.is_active !== false ? 'Active' : 'Inactive'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="controls">
+                                    <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
+                                      <Pencil size={13} /> Edit
+                                    </button>
+                                    {confirmDeleteStoreId === st.id ? (
+                                      <>
+                                        <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
+                                          Confirm
+                                        </button>
+                                        <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
+                                          Cancel
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
+                                        <Trash2 size={13} /> Delete
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
 
                     <div className="mobile-cards">
-                      {filteredStores.map((st) => (
-                        <div key={st.id} className="mobile-card">
-                          <div className="mobile-card-head">
-                            <div>
-                              <div className="mobile-card-title">{st.name}</div>
-                              {(st.phone || st.address) && (
-                                <div className="mobile-card-sub">{[st.phone, st.address].filter(Boolean).join(' • ')}</div>
+                      {filteredStores.map((st) => {
+                        const mapUrl = resolveStoreMapUrl(st);
+                        const locality = formatStoreLocality(st);
+                        return (
+                          <div key={st.id} className="mobile-card">
+                            <div className="mobile-card-head">
+                              <div>
+                                <div className="mobile-card-title">{st.name}</div>
+                                {(st.email || st.phone) && (
+                                  <div className="mobile-card-sub">{[st.email, st.phone].filter(Boolean).join(' • ')}</div>
+                                )}
+                              </div>
+                              <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
+                                {st.is_active !== false ? 'Active' : 'Inactive'}
+                              </span>
+                            </div>
+                            <div className="mobile-kv-grid">
+                              <div>
+                                <div className="mobile-kv-label">Wondersoft Store ID</div>
+                                <div className="mobile-kv-val">{st.wondersoft_store_id || '—'}</div>
+                              </div>
+                              <div>
+                                <div className="mobile-kv-label">Code</div>
+                                <div className="mobile-kv-val">{st.code || '—'}</div>
+                              </div>
+                              <div>
+                                <div className="mobile-kv-label">Address</div>
+                                <div className="mobile-kv-val">{st.address || locality || '—'}</div>
+                              </div>
+                              <div>
+                                <div className="mobile-kv-label">Shiprocket Pickup</div>
+                                <div className="mobile-kv-val">{st.shiprocket_pickup_location || '—'}</div>
+                              </div>
+                              {mapUrl && (
+                                <div>
+                                  <div className="mobile-kv-label">Google Maps</div>
+                                  <div className="mobile-kv-val">
+                                    <a className="inline-link" href={mapUrl} target="_blank" rel="noreferrer">
+                                      <MapPin size={12} /> Open Map
+                                    </a>
+                                  </div>
+                                </div>
                               )}
                             </div>
-                            <span className={`badge ${st.is_active !== false ? 'badge-success' : 'badge-danger'}`}>
-                              {st.is_active !== false ? 'Active' : 'Disabled'}
-                            </span>
-                          </div>
-                          <div className="mobile-kv-grid">
-                            <div>
-                              <div className="mobile-kv-label">Wondersoft Store ID</div>
-                              <div className="mobile-kv-val">{st.wondersoft_store_id || '—'}</div>
-                            </div>
-                            <div>
-                              <div className="mobile-kv-label">Location ID</div>
-                              <div className="mobile-kv-val">{st.location_id || '—'}</div>
-                            </div>
-                            <div>
-                              <div className="mobile-kv-label">Code</div>
-                              <div className="mobile-kv-val">{st.code || '—'}</div>
-                            </div>
-                            <div>
-                              <div className="mobile-kv-label">Shiprocket Pickup</div>
-                              <div className="mobile-kv-val">{st.shiprocket_pickup_location || '—'}</div>
-                            </div>
-                            <div>
-                              <div className="mobile-kv-label">Shopify Store</div>
-                              <div className="mobile-kv-val">{st.shop_domain || '—'}</div>
-                            </div>
-                          </div>
-                          <div className="mobile-card-actions">
-                            <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
-                              <Pencil size={13} /> Edit
-                            </button>
-                            {confirmDeleteStoreId === st.id ? (
-                              <>
-                                <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
-                                  Confirm Delete
-                                </button>
-                                <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
-                                  Cancel
-                                </button>
-                              </>
-                            ) : (
-                              <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
-                                <Trash2 size={13} /> Delete
+                            <div className="mobile-card-actions">
+                              <button className="btn btn-secondary btn-sm" onClick={() => openEditStorePage(st)}>
+                                <Pencil size={13} /> Edit
                               </button>
-                            )}
+                              {confirmDeleteStoreId === st.id ? (
+                                <>
+                                  <button className="btn btn-danger btn-sm" onClick={() => handleDeleteStore(st.id)}>
+                                    Confirm Delete
+                                  </button>
+                                  <button className="btn btn-secondary btn-sm" onClick={() => setConfirmDeleteStoreId(null)}>
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                <button className="btn btn-ghost-danger btn-sm" onClick={() => setConfirmDeleteStoreId(st.id)}>
+                                  <Trash2 size={13} /> Delete
+                                </button>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </>
                 )}
