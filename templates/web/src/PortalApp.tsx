@@ -280,188 +280,216 @@ function StoreFormFields({
   const mapPreview = resolveStoreMapUrl(form);
 
   return (
-    <>
-      <div className="form-section-title first">Store & Integration Mapping</div>
-      <div className="form-field">
-        <label>
-          Store Name <span className="req-star">*</span>
-        </label>
-        <input
-          required
-          placeholder="e.g. Mumbai Flagship Store"
-          value={form.name}
-          onChange={(e) => update('name', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Store Code</label>
-        <input
-          placeholder="e.g. MUM-01"
-          value={form.code}
-          onChange={(e) => update('code', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Wondersoft Store ID</label>
-        <input
-          placeholder="e.g. 2"
-          value={form.wondersoft_store_id}
-          onChange={(e) => update('wondersoft_store_id', e.target.value)}
-        />
-        <span className="field-hint">Wondersoft POS store / location ID used for inventory & order sync.</span>
-      </div>
-      <div className="form-field">
-        <label>Shiprocket Pickup Location</label>
-        <input
-          placeholder="Exact Shiprocket pickup warehouse name"
-          value={form.shiprocket_pickup_location}
-          onChange={(e) => update('shiprocket_pickup_location', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Store Status</label>
-        <select
-          value={form.is_active ? 'active' : 'inactive'}
-          onChange={(e) => update('is_active', e.target.value === 'active')}
-        >
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
-      </div>
-      {!userShopDomain && shops.length > 0 && (
-        <div className="form-field">
-          <label>Shopify Store</label>
-          <select
-            value={form.shop_domain || (allowUnassignedShop ? '' : shops[0]?.shop_domain || '')}
-            onChange={(e) => update('shop_domain', e.target.value)}
-          >
-            {allowUnassignedShop && <option value="">All / Unassigned</option>}
-            {shops.map((s) => (
-              <option key={s.shop_domain} value={s.shop_domain}>
-                {s.shop_domain}
-              </option>
-            ))}
-          </select>
+    <div className="polaris-two-col">
+      <div className="polaris-col">
+        <div className="panel">
+          <div className="panel-header">
+            <h2>Store details</h2>
+          </div>
+          <div className="form-grid">
+            <div className="form-field">
+              <label>
+                Store name <span className="req-star">*</span>
+              </label>
+              <input
+                required
+                placeholder="e.g. Mumbai Flagship Store"
+                value={form.name}
+                onChange={(e) => update('name', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Store code</label>
+              <input
+                placeholder="e.g. MUM-01"
+                value={form.code}
+                onChange={(e) => update('code', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Wondersoft store ID</label>
+              <input
+                placeholder="e.g. 2"
+                value={form.wondersoft_store_id}
+                onChange={(e) => update('wondersoft_store_id', e.target.value)}
+              />
+              <span className="field-hint">Wondersoft POS location ID for inventory & order sync.</span>
+            </div>
+            <div className="form-field">
+              <label>Shiprocket pickup location</label>
+              <input
+                placeholder="Exact Shiprocket pickup warehouse name"
+                value={form.shiprocket_pickup_location}
+                onChange={(e) => update('shiprocket_pickup_location', e.target.value)}
+              />
+            </div>
+          </div>
         </div>
-      )}
 
-      <div className="form-section-title">Contact Details</div>
-      <div className="form-field">
-        <label>Email ID</label>
-        <input
-          type="email"
-          placeholder="store@company.com"
-          value={form.email}
-          onChange={(e) => update('email', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Phone</label>
-        <input
-          placeholder="+91 98765 43210"
-          value={form.phone}
-          onChange={(e) => update('phone', e.target.value)}
-        />
-      </div>
-
-      <div className="form-section-title">Store Address</div>
-      <div className="form-field">
-        <label>Address Line 1</label>
-        <input
-          placeholder="Building, street, shop no."
-          value={form.address_line_1}
-          onChange={(e) => update('address_line_1', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Address Line 2</label>
-        <input
-          placeholder="Area, landmark, locality"
-          value={form.address_line_2}
-          onChange={(e) => update('address_line_2', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>City</label>
-        <input
-          placeholder="e.g. Mumbai"
-          value={form.city}
-          onChange={(e) => update('city', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>State</label>
-        <input
-          placeholder="e.g. Maharashtra"
-          value={form.state}
-          onChange={(e) => update('state', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Pincode / Postal Code</label>
-        <input
-          placeholder="e.g. 400053"
-          value={form.pincode}
-          onChange={(e) => update('pincode', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Country</label>
-        <input
-          placeholder="e.g. India"
-          value={form.country}
-          onChange={(e) => update('country', e.target.value)}
-        />
-      </div>
-
-      <div className="form-section-title">Coordinates & Map</div>
-      <div className="form-field">
-        <label>Latitude</label>
-        <input
-          placeholder="e.g. 19.0760"
-          value={form.latitude}
-          onChange={(e) => update('latitude', e.target.value)}
-        />
-      </div>
-      <div className="form-field">
-        <label>Longitude</label>
-        <input
-          placeholder="e.g. 72.8777"
-          value={form.longitude}
-          onChange={(e) => update('longitude', e.target.value)}
-        />
-      </div>
-      <div className="form-field full-span">
-        <label>Google Maps Link</label>
-        <input
-          type="url"
-          placeholder="https://maps.google.com/?q=19.0760,72.8777"
-          value={form.google_maps_url}
-          onChange={(e) => update('google_maps_url', e.target.value)}
-        />
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
-          {form.latitude.trim() && form.longitude.trim() && !form.google_maps_url.trim() && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                update(
-                  'google_maps_url',
-                  `https://www.google.com/maps?q=${encodeURIComponent(`${form.latitude.trim()},${form.longitude.trim()}`)}`,
-                )
-              }
-            >
-              <MapPin size={12} /> Generate Link from Lat/Lng
-            </button>
-          )}
-          {mapPreview && (
-            <a className="inline-link" style={{ fontSize: 12 }} href={mapPreview} target="_blank" rel="noreferrer">
-              <ExternalLink size={12} /> Preview on Google Maps
-            </a>
-          )}
+        <div className="panel">
+          <div className="panel-header">
+            <h2>Address & map coordinates</h2>
+          </div>
+          <div className="form-grid">
+            <div className="form-field">
+              <label>Address line 1</label>
+              <input
+                placeholder="Building, street, shop no."
+                value={form.address_line_1}
+                onChange={(e) => update('address_line_1', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Address line 2</label>
+              <input
+                placeholder="Area, landmark, locality"
+                value={form.address_line_2}
+                onChange={(e) => update('address_line_2', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>City</label>
+              <input
+                placeholder="e.g. Mumbai"
+                value={form.city}
+                onChange={(e) => update('city', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>State</label>
+              <input
+                placeholder="e.g. Maharashtra"
+                value={form.state}
+                onChange={(e) => update('state', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Pincode / Postal code</label>
+              <input
+                placeholder="e.g. 400053"
+                value={form.pincode}
+                onChange={(e) => update('pincode', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Country</label>
+              <input
+                placeholder="e.g. India"
+                value={form.country}
+                onChange={(e) => update('country', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Latitude</label>
+              <input
+                placeholder="e.g. 19.0760"
+                value={form.latitude}
+                onChange={(e) => update('latitude', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Longitude</label>
+              <input
+                placeholder="e.g. 72.8777"
+                value={form.longitude}
+                onChange={(e) => update('longitude', e.target.value)}
+              />
+            </div>
+            <div className="form-field full-span">
+              <label>Google Maps link</label>
+              <input
+                type="url"
+                placeholder="https://maps.google.com/?q=19.0760,72.8777"
+                value={form.google_maps_url}
+                onChange={(e) => update('google_maps_url', e.target.value)}
+              />
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
+                {form.latitude.trim() && form.longitude.trim() && !form.google_maps_url.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      update(
+                        'google_maps_url',
+                        `https://www.google.com/maps?q=${encodeURIComponent(`${form.latitude.trim()},${form.longitude.trim()}`)}`,
+                      )
+                    }
+                  >
+                    <MapPin size={12} /> Generate link from Lat/Lng
+                  </button>
+                )}
+                {mapPreview && (
+                  <a className="inline-link" style={{ fontSize: 12 }} href={mapPreview} target="_blank" rel="noreferrer">
+                    <ExternalLink size={12} /> Preview on Google Maps
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-    </>
+
+      <div className="polaris-col">
+        <div className="panel">
+          <div className="panel-header">
+            <h2>Status</h2>
+          </div>
+          <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="form-field">
+              <label>Store status</label>
+              <select
+                value={form.is_active ? 'active' : 'inactive'}
+                onChange={(e) => update('is_active', e.target.value === 'active')}
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            {!userShopDomain && shops.length > 0 && (
+              <div className="form-field">
+                <label>Shopify store</label>
+                <select
+                  value={form.shop_domain || (allowUnassignedShop ? '' : shops[0]?.shop_domain || '')}
+                  onChange={(e) => update('shop_domain', e.target.value)}
+                >
+                  {allowUnassignedShop && <option value="">All / Unassigned</option>}
+                  {shops.map((s) => (
+                    <option key={s.shop_domain} value={s.shop_domain}>
+                      {s.shop_domain}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="panel-header">
+            <h2>Contact</h2>
+          </div>
+          <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+            <div className="form-field">
+              <label>Email ID</label>
+              <input
+                type="email"
+                placeholder="store@company.com"
+                value={form.email}
+                onChange={(e) => update('email', e.target.value)}
+              />
+            </div>
+            <div className="form-field">
+              <label>Phone</label>
+              <input
+                placeholder="+91 98765 43210"
+                value={form.phone}
+                onChange={(e) => update('phone', e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -997,19 +1025,42 @@ export default function App() {
 
   return (
     <div className="layout">
-      <header className="mobile-header">
-        <div className="mobile-header-left">
+      <header className="admin-topbar">
+        <div className="admin-topbar-left">
           <button
             type="button"
             className="menu-toggle-btn"
             aria-label="Open navigation menu"
             onClick={() => setMobileMenuOpen(true)}
           >
-            <Menu size={20} />
+            <Menu size={18} />
           </button>
-          <span className="mobile-brand-title">TechVantra Base</span>
+          <div className="brand-lockup">
+            <span className="brand-mark">TV</span>
+            <span className="brand">TechVantra Base</span>
+            <span className="brand-subpill">Staff Portal</span>
+          </div>
         </div>
-        <span className="mobile-view-pill">{activeModule}</span>
+
+        <div className="admin-topbar-right">
+          <div className="topbar-user">
+            <span className="avatar-circle">{getInitials(user.name)}</span>
+            <div>
+              <div className="topbar-user-name">{user.name}</div>
+            </div>
+            <span className="topbar-user-role">• {formatRoleLabel(user.role)}</span>
+          </div>
+          <button
+            type="button"
+            className="topbar-signout-btn"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+          >
+            <LogOut size={14} /> Sign Out
+          </button>
+        </div>
       </header>
 
       <div
@@ -1018,13 +1069,10 @@ export default function App() {
       />
 
       <aside className={`sidebar ${mobileMenuOpen ? 'open' : ''}`}>
-        <div className="brand-row">
+        <div className="drawer-header-mobile">
           <div className="brand-lockup">
             <span className="brand-mark">TV</span>
-            <div className="brand">
-              TechVantra Base
-              <small>Staff Orders Portal</small>
-            </div>
+            <strong style={{ fontSize: 14, color: '#1a1a1a' }}>TechVantra Base</strong>
           </div>
           <button
             type="button"
@@ -1032,11 +1080,11 @@ export default function App() {
             aria-label="Close navigation menu"
             onClick={() => setMobileMenuOpen(false)}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        <div className="nav-section-label">Workspace</div>
+        <div className="nav-section-label">Portal</div>
 
         <button
           className={`nav-btn ${activeModule === 'orders' ? 'active' : ''}`}
@@ -1063,104 +1111,106 @@ export default function App() {
         )}
 
         <div className="sidebar-footer">
-          <div className="user-pill">
-            <span className="avatar-circle">{getInitials(user.name)}</span>
-            <div className="user-meta">
-              <div className="user-meta-name">{user.name}</div>
-              <div className="user-meta-sub">{user.email}</div>
-              <div className="user-meta-sub">{formatRoleLabel(user.role)}</div>
-            </div>
+          <div className="sidebar-account-box">
+            <div style={{ fontWeight: 600, color: '#1a1a1a', fontSize: 12.5 }}>{user.name}</div>
+            <div style={{ fontSize: 11, color: '#616161', wordBreak: 'break-word' }}>{user.email}</div>
+            <div style={{ fontSize: 11, color: '#616161', marginTop: 2 }}>{formatRoleLabel(user.role)}</div>
           </div>
-          <button
-            className="nav-btn"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              handleLogout();
-            }}
-          >
-            <LogOut size={15} /> Sign Out
-          </button>
         </div>
       </aside>
 
       <main className="main">
+        <div className="page-inner">
         {route.module === 'stores' && canManageStaff ? (
           route.mode === 'create' ? (
             <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
-                  <button className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
-                    <ArrowLeft size={14} /> Back to Stores
+                  <button
+                    type="button"
+                    className="back-icon-btn"
+                    title="Back to Stores"
+                    aria-label="Back to Stores"
+                    onClick={() => navigate({ module: 'stores', mode: 'list' })}
+                  >
+                    <ArrowLeft size={18} />
                   </button>
                   <div className="page-title-block">
-                    <h1>Create Store</h1>
-                    <p className="page-subtitle">Configure Wondersoft Store ID, contact info, full address, coordinates, and status.</p>
+                    <h1>Add store</h1>
                   </div>
+                </div>
+                <div className="controls">
+                  <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
+                    Discard
+                  </button>
+                  <button type="submit" form="store-create-form" className="btn btn-primary" disabled={storeSaving}>
+                    {storeSaving ? 'Saving...' : 'Save store'}
+                  </button>
                 </div>
               </div>
 
               {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
-              <div className="panel">
-                <form className="form-grid" onSubmit={handleCreateStore}>
-                  <StoreFormFields
-                    form={createStoreForm}
-                    setForm={setCreateStoreForm}
-                    shops={shops}
-                    userShopDomain={user.shop_domain}
-                  />
-                  <div className="form-actions">
-                    <button type="submit" className="btn btn-primary" disabled={storeSaving}>
-                      <Plus size={14} /> {storeSaving ? 'Creating...' : 'Create Store'}
-                    </button>
-                    <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              </div>
+              <form id="store-create-form" onSubmit={handleCreateStore}>
+                <StoreFormFields
+                  form={createStoreForm}
+                  setForm={setCreateStoreForm}
+                  shops={shops}
+                  userShopDomain={user.shop_domain}
+                />
+              </form>
             </div>
           ) : route.mode === 'edit' ? (
             <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
-                  <button className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
-                    <ArrowLeft size={14} /> Back to Stores
+                  <button
+                    type="button"
+                    className="back-icon-btn"
+                    title="Back to Stores"
+                    aria-label="Back to Stores"
+                    onClick={() => navigate({ module: 'stores', mode: 'list' })}
+                  >
+                    <ArrowLeft size={18} />
                   </button>
                   <div className="page-title-block">
-                    <h1>Update Store {editingStore ? `— ${editingStore.name}` : `#${route.id}`}</h1>
-                    <p className="page-subtitle">Edit Wondersoft Store ID, address, coordinates, Google Maps link, and active status.</p>
+                    <h1>{editingStore ? editingStore.name : `Store #${route.id}`}</h1>
                   </div>
+                  {editingStore && (
+                    <span className={`badge ${editStoreForm.is_active ? 'badge-success' : 'badge-danger'}`}>
+                      {editStoreForm.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  )}
                 </div>
+                {editingStore && (
+                  <div className="controls">
+                    <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
+                      Discard
+                    </button>
+                    <button type="submit" form="store-edit-form" className="btn btn-primary" disabled={storeSaving}>
+                      {storeSaving ? 'Saving...' : 'Save'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {storeMsg && <AlertBanner tone={storeMsg.tone} text={storeMsg.text} onDismiss={() => setStoreMsg(null)} />}
 
-              <div className="panel">
-                {storeEditLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading store details...</p>
-                ) : !editingStore ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Store not found.</p>
-                ) : (
-                  <form className="form-grid" onSubmit={handleUpdateStore}>
-                    <StoreFormFields
-                      form={editStoreForm}
-                      setForm={setEditStoreForm}
-                      shops={shops}
-                      userShopDomain={user.shop_domain}
-                      allowUnassignedShop
-                    />
-                    <div className="form-actions">
-                      <button type="submit" className="btn btn-primary" disabled={storeSaving}>
-                        {storeSaving ? 'Saving...' : 'Save Changes'}
-                      </button>
-                      <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'stores', mode: 'list' })}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
+              {storeEditLoading ? (
+                <div className="panel"><p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading store details...</p></div>
+              ) : !editingStore ? (
+                <div className="panel"><p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Store not found.</p></div>
+              ) : (
+                <form id="store-edit-form" onSubmit={handleUpdateStore}>
+                  <StoreFormFields
+                    form={editStoreForm}
+                    setForm={setEditStoreForm}
+                    shops={shops}
+                    userShopDomain={user.shop_domain}
+                    allowUnassignedShop
+                  />
+                </form>
+              )}
             </div>
           ) : (
             <>
@@ -1377,136 +1427,176 @@ export default function App() {
             <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
-                  <button className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
-                    <ArrowLeft size={14} /> Back to Staff
+                  <button
+                    type="button"
+                    className="back-icon-btn"
+                    title="Back to Staff"
+                    aria-label="Back to Staff"
+                    onClick={() => navigate({ module: 'staff', mode: 'list' })}
+                  >
+                    <ArrowLeft size={18} />
                   </button>
                   <div className="page-title-block">
-                    <h1>Create Staff User</h1>
-                    <p className="page-subtitle">Provision a new account for the Staff Orders Portal.</p>
+                    <h1>Add staff member</h1>
                   </div>
+                </div>
+                <div className="controls">
+                  <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
+                    Discard
+                  </button>
+                  <button type="submit" form="staff-create-form" className="btn btn-primary" disabled={staffSaving}>
+                    {staffSaving ? 'Saving...' : 'Save staff'}
+                  </button>
                 </div>
               </div>
 
               {staffMsg && <AlertBanner tone={staffMsg.tone} text={staffMsg.text} onDismiss={() => setStaffMsg(null)} />}
 
-              <div className="panel">
-                <div className="panel-header">
-                  <h2>Account Details</h2>
-                </div>
-                <form className="form-grid" onSubmit={handleCreateStaff}>
-                  <div className="form-field">
-                    <label>
-                      Full Name <span className="req-star">*</span>
-                    </label>
-                    <input required placeholder="e.g. Rahul Sharma" value={newName} onChange={(e) => setNewName(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>
-                      Email <span className="req-star">*</span>
-                    </label>
-                    <input required type="email" placeholder="rahul@company.com" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>
-                      Password <span className="req-star">*</span>
-                    </label>
-                    <input required minLength={6} type="password" placeholder="Minimum 6 characters" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
-                  </div>
-                  <div className="form-field">
-                    <label>Role</label>
-                    <select value={newRole} onChange={(e) => setNewRole(e.target.value as StaffRole)}>
-                      <option value="ops_manager">Ops Manager</option>
-                      <option value="store_staff">Store Staff</option>
-                      <option value="super_admin">Super Admin</option>
-                    </select>
-                  </div>
-                  {!user.shop_domain && shops.length > 0 && (
-                    <div className="form-field">
-                      <label>Store Scope</label>
-                      <select value={newShopDomain} onChange={(e) => setNewShopDomain(e.target.value)}>
-                        <option value="">All Stores (Global)</option>
-                        {shops.map((s) => (
-                          <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
-                        ))}
-                      </select>
+              <form id="staff-create-form" onSubmit={handleCreateStaff}>
+                <div className="polaris-two-col">
+                  <div className="polaris-col">
+                    <div className="panel">
+                      <div className="panel-header">
+                        <h2>Account details</h2>
+                      </div>
+                      <div className="form-grid">
+                        <div className="form-field">
+                          <label>Full name <span className="req-star">*</span></label>
+                          <input required placeholder="e.g. Rahul Sharma" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                        </div>
+                        <div className="form-field">
+                          <label>Email <span className="req-star">*</span></label>
+                          <input required type="email" placeholder="rahul@company.com" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+                        </div>
+                        <div className="form-field full-span">
+                          <label>Password <span className="req-star">*</span></label>
+                          <input required minLength={6} type="password" placeholder="Minimum 6 characters" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <div className="form-actions">
-                    <button type="submit" className="btn btn-primary" disabled={staffSaving}>
-                      <Plus size={14} /> {staffSaving ? 'Creating...' : 'Create Staff'}
-                    </button>
-                    <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
-                      Cancel
-                    </button>
                   </div>
-                </form>
-              </div>
+                  <div className="polaris-col">
+                    <div className="panel">
+                      <div className="panel-header">
+                        <h2>Permissions & store</h2>
+                      </div>
+                      <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+                        <div className="form-field">
+                          <label>Role</label>
+                          <select value={newRole} onChange={(e) => setNewRole(e.target.value as StaffRole)}>
+                            <option value="ops_manager">Ops Manager</option>
+                            <option value="store_staff">Store Staff</option>
+                            <option value="super_admin">Super Admin</option>
+                          </select>
+                        </div>
+                        {!user.shop_domain && shops.length > 0 && (
+                          <div className="form-field">
+                            <label>Store scope</label>
+                            <select value={newShopDomain} onChange={(e) => setNewShopDomain(e.target.value)}>
+                              <option value="">All Stores (Global)</option>
+                              {shops.map((s) => (
+                                <option key={s.shop_domain} value={s.shop_domain}>{s.shop_domain}</option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </form>
             </div>
           ) : route.mode === 'edit' ? (
             <div className="form-container">
               <div className="topbar">
                 <div className="topbar-title-group">
-                  <button className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
-                    <ArrowLeft size={14} /> Back to Staff
+                  <button
+                    type="button"
+                    className="back-icon-btn"
+                    title="Back to Staff"
+                    aria-label="Back to Staff"
+                    onClick={() => navigate({ module: 'staff', mode: 'list' })}
+                  >
+                    <ArrowLeft size={18} />
                   </button>
                   <div className="page-title-block">
-                    <h1>Update Staff User {editingStaff ? `— ${editingStaff.name}` : `#${route.id}`}</h1>
-                    <p className="page-subtitle">Modify role permissions, credentials, or account status.</p>
+                    <h1>{editingStaff ? editingStaff.name : `Staff #${route.id}`}</h1>
                   </div>
+                  {editingStaff && (
+                    <span className={`badge ${editActive ? 'badge-success' : 'badge-danger'}`}>
+                      {editActive ? 'Active' : 'Inactive'}
+                    </span>
+                  )}
                 </div>
+                {editingStaff && (
+                  <div className="controls">
+                    <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
+                      Discard
+                    </button>
+                    <button type="submit" form="staff-edit-form" className="btn btn-primary" disabled={staffSaving}>
+                      {staffSaving ? 'Saving...' : 'Save'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {staffMsg && <AlertBanner tone={staffMsg.tone} text={staffMsg.text} onDismiss={() => setStaffMsg(null)} />}
 
-              <div className="panel">
-                {staffEditLoading ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading staff user...</p>
-                ) : !editingStaff ? (
-                  <p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Staff user not found.</p>
-                ) : (
-                  <form className="form-grid" onSubmit={handleUpdateStaff}>
-                    <div className="form-field">
-                      <label>
-                        Full Name <span className="req-star">*</span>
-                      </label>
-                      <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+              {staffEditLoading ? (
+                <div className="panel"><p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Loading staff user...</p></div>
+              ) : !editingStaff ? (
+                <div className="panel"><p style={{ color: 'var(--muted)', fontSize: 13, margin: 0 }}>Staff user not found.</p></div>
+              ) : (
+                <form id="staff-edit-form" onSubmit={handleUpdateStaff}>
+                  <div className="polaris-two-col">
+                    <div className="polaris-col">
+                      <div className="panel">
+                        <div className="panel-header">
+                          <h2>Account details</h2>
+                        </div>
+                        <div className="form-grid">
+                          <div className="form-field">
+                            <label>Full name <span className="req-star">*</span></label>
+                            <input required placeholder="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+                          </div>
+                          <div className="form-field">
+                            <label>Email <span className="req-star">*</span></label>
+                            <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+                          </div>
+                          <div className="form-field full-span">
+                            <label>New password</label>
+                            <input type="password" minLength={6} placeholder="Leave blank to keep existing" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="form-field">
-                      <label>
-                        Email <span className="req-star">*</span>
-                      </label>
-                      <input required type="email" placeholder="Email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+                    <div className="polaris-col">
+                      <div className="panel">
+                        <div className="panel-header">
+                          <h2>Permissions & status</h2>
+                        </div>
+                        <div className="form-grid" style={{ gridTemplateColumns: '1fr' }}>
+                          <div className="form-field">
+                            <label>Role</label>
+                            <select value={editRole} onChange={(e) => setEditRole(e.target.value as StaffRole)}>
+                              <option value="ops_manager">Ops Manager</option>
+                              <option value="store_staff">Store Staff</option>
+                              <option value="super_admin">Super Admin</option>
+                            </select>
+                          </div>
+                          <div className="form-field">
+                            <label>Account status</label>
+                            <select value={editActive ? 'active' : 'inactive'} onChange={(e) => setEditActive(e.target.value === 'active')}>
+                              <option value="active">Active</option>
+                              <option value="inactive">Inactive</option>
+                            </select>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="form-field">
-                      <label>Role</label>
-                      <select value={editRole} onChange={(e) => setEditRole(e.target.value as StaffRole)}>
-                        <option value="ops_manager">Ops Manager</option>
-                        <option value="store_staff">Store Staff</option>
-                        <option value="super_admin">Super Admin</option>
-                      </select>
-                    </div>
-                    <div className="form-field">
-                      <label>New Password</label>
-                      <input type="password" minLength={6} placeholder="Leave blank to keep existing" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} />
-                    </div>
-                    <div className="form-field">
-                      <label>Account Status</label>
-                      <label className="checkbox-field">
-                        <input type="checkbox" checked={editActive} onChange={(e) => setEditActive(e.target.checked)} />
-                        Active account
-                      </label>
-                    </div>
-                    <div className="form-actions">
-                      <button type="submit" className="btn btn-primary" disabled={staffSaving}>
-                        {staffSaving ? 'Saving...' : 'Save Changes'}
-                      </button>
-                      <button type="button" className="btn btn-secondary" onClick={() => navigate({ module: 'staff', mode: 'list' })}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
+                  </div>
+                </form>
+              )}
             </div>
           ) : (
             <>
@@ -1697,12 +1787,17 @@ export default function App() {
           <>
             <div className="topbar">
               <div className="topbar-title-group">
-                <button className="btn btn-secondary" onClick={() => navigate({ module: 'orders', mode: 'list' })}>
-                  <ArrowLeft size={14} /> Back to Orders
+                <button
+                  type="button"
+                  className="back-icon-btn"
+                  title="Back to Orders"
+                  aria-label="Back to Orders"
+                  onClick={() => navigate({ module: 'orders', mode: 'list' })}
+                >
+                  <ArrowLeft size={18} />
                 </button>
                 <div className="page-title-block">
                   <h1>Order {orderDetail ? String(orderDetail.order.name) : `#${route.id}`}</h1>
-                  <p className="page-subtitle">Synced Shopify order summary and purchased line items.</p>
                 </div>
               </div>
               {orderDetail && (
@@ -2015,6 +2110,7 @@ export default function App() {
             </div>
           </>
         )}
+        </div>
       </main>
     </div>
   );
